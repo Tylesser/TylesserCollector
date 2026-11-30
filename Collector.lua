@@ -54,6 +54,8 @@ local L = ns.L
 --                 next to the spot you killed one at, the shortest wait)
 --   taxi          + what each flight costs from here (costs[to] = copper)
 --   mail          letters from NPCs and the game (never from players): sender, subject, text, money, items
+--   (2026-11-30, for Codex's dungeon journal portraits)
+--   npcs          + display: the creature's model (display ID), read once from a hidden model frame
 --
 -- Forever hides some values from addons (secret values: unit identity in restricted situations, much in combat).
 -- Every value is tested with issecretvalue / canaccessvalue before it is used; a hidden one is skipped, never
@@ -318,6 +320,33 @@ end
 
 local RARE = { rare = true, rareelite = true, worldboss = true }
 
+-- A creature's display ID (its model): a model frame of ours shows the unit and says which display it got
+-- (CharacterModelBase SetUnit / GetDisplayInfo). Out of sight (alpha 0, off screen), cleared again at once.
+local displayModel
+function ns.DisplayOf(unit)
+  if not displayModel then
+    local ok, model = pcall(CreateFrame, "PlayerModel", nil, UIParent)
+    if not ok or not model then
+      return nil
+    end
+    model:SetSize(2, 2)
+    model:SetPoint("TOPLEFT", UIParent, "TOPLEFT", -50, 50)
+    model:SetAlpha(0)
+    displayModel = model
+  end
+  if not (displayModel.SetUnit and displayModel.GetDisplayInfo) then
+    return nil
+  end
+  if not pcall(displayModel.SetUnit, displayModel, unit) then
+    return nil
+  end
+  local id = Num(Ask(displayModel.GetDisplayInfo, displayModel))
+  if displayModel.ClearModel then
+    pcall(displayModel.ClearModel, displayModel)
+  end
+  return id and id > 0 and id or nil
+end
+
 -- What a unit shows of itself; `spot` = you stand next to it (talking, trading, looting it); `service` = what it
 -- does for you ("mail", "bank", ...).
 function ns.NoteUnit(unit, spot, service)
@@ -365,6 +394,9 @@ function ns.NoteUnit(unit, spot, service)
   npc.reaction = Num(Ask(UnitReaction, unit, "player")) or npc.reaction
   npc.family = Str(Ask(UnitCreatureFamily, unit)) or npc.family
   npc.power = Num((Ask(UnitPowerType, unit))) or npc.power
+  if not npc.display then
+    npc.display = ns.DisplayOf(unit)
+  end
   if spot or not npc.title then
     npc.title = UnitTitle(unit) or npc.title
   end

@@ -18,3 +18,9 @@ Tylesser - Data addon (`Addons/TylesserData`, its `build/collect.py`) is built w
   (records a whole game-like session, prints it as `SAVEDFILE:` for the chain test) and
   `python -I tools/collector/test_collect.py` (merge + build + the data addon's API, including that saved file).
 - The store IDs (`X-Curse-Project-ID`, `X-Wago-ID`) come from the user once the projects exist.
+- Encounters: loot after ENCOUNTER_END ties creatures to the encounter; TylesserData keeps it and Codex's dungeon
+  journal build (`tools/data/dungeon_journal.py --collected`) turns it into drops. **No positions inside instances**
+  (2026-11-30, the user's test in game: `C_Map.GetBestMapForUnit` gives the zone outside, `GetPlayerMapPosition`
+  nil), so nothing records spots there: an ENCOUNTER_START spot recorder was built and taken out again.
+- Display IDs (2026-11-30, the journal's portraits): `ns.DisplayOf(unit)` shows the unit on a hidden PlayerModel of
+  ours (alpha 0, off screen; `SetUnit` + `GetDisplayInfo`, then `ClearModel`), once per creature (`npc.display`).

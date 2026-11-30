@@ -1,5 +1,9 @@
 # Changelog
 
+## 1.2.0
+
+- Creatures now also record their model (display ID).
+
 ## 1.1.1
 
 - Tylesser settings window: drag its bottom right corner to make it bigger, and each addon in its list shows its icon.

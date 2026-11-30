@@ -10,7 +10,7 @@ it **never records players**: no names, realms or anything about other players, 
 
 ## What it records
 
-- **NPCs**: name, title, level, type, where they stand, what they say, their talk options and what each leads to,
+- **NPCs**: name, title, level, type, model, where they stand, what they say, their talk options and what each leads to,
   services (vendor, trainer, flight master, innkeeper, bank, mail ...).
 - **Quests**: who gives and ends them, texts, objectives, rewards, required items, the creatures and items that
   count for them, quest chains, tags and zones.
