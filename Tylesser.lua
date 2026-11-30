@@ -540,7 +540,11 @@ end
 --   T.RegisterOptions(panel, title, parent) -> page   (title "Tylesser - <Name>" is listed as "<Name>"; parent = a page)
 --   T.OpenOptions(page)                                  (nil = the first page)
 --   T.RegisterLauncher(label, open)                      (a button on the game's Tylesser page and under the list)
+-- Resizable (2026-11-30, the user's "make Tylesser settings page resizable"): the grip in the bottom right corner;
+-- never smaller than WIN_W x MIN_H (the pages are laid out for that width), the size kept for the session. Each
+-- addon's row shows its icon (its .toc's IconTexture, the user's wish the same day).
 local WIN_W, WIN_H, LIST_W = 1100, 760, 200
+local MIN_H = 600
 
 local function Registry()
   local registry = _G.TylesserSettings
@@ -614,6 +618,11 @@ local function FillList(window)
       button.mark:SetPoint("BOTTOMLEFT", 2, 3)
       button.mark:SetWidth(3)
       button.mark:SetColorTexture(T.GOLD[1], T.GOLD[2], T.GOLD[3], 1)
+      button.icon = button:CreateTexture(nil, "ARTWORK")
+      button.icon:SetSize(20, 20)
+      button.icon:SetPoint("LEFT", 8, 0)
+      button.icon:SetTexCoord(0.06, 0.94, 0.06, 0.94)
+      button.label:SetJustifyH("LEFT")
       button:SetScript("OnClick", function(self)
         SelectPage(window, self.page)
       end)
@@ -624,6 +633,13 @@ local function FillList(window)
     button:SetPoint("TOPLEFT", window, "TOPLEFT", sub and 28 or 14, -48 - (index - 1) * 30)
     button:SetWidth(sub and LIST_W - 30 or LIST_W - 16)
     button:SetText(page.name)
+    button.icon:SetShown(page.icon ~= nil)
+    if page.icon then
+      button.icon:SetTexture(page.icon)
+    end
+    button.label:ClearAllPoints()
+    button.label:SetPoint("LEFT", page.icon and 34 or 12, 0)
+    button.label:SetPoint("RIGHT", -6, 0)
     button.page = page
     button:Show()
   end
@@ -685,10 +701,50 @@ local function Window()
   window.content:SetPoint("TOPLEFT", window, "TOPLEFT", LIST_W + 12, -40)
   window.content:SetPoint("BOTTOMRIGHT", window, "BOTTOMRIGHT", -10, 10)
   window.buttons, window.launchers = {}, {}
+  window:SetResizable(true)
+  local grip = CreateFrame("Button", nil, window)
+  grip:SetSize(16, 16)
+  grip:SetPoint("BOTTOMRIGHT", -6, 6)
+  grip:SetFrameLevel(window:GetFrameLevel() + 20)
+  grip:SetNormalTexture("Interface/ChatFrame/UI-ChatIM-SizeGrabber-Up")
+  grip:SetPushedTexture("Interface/ChatFrame/UI-ChatIM-SizeGrabber-Down")
+  grip:SetHighlightTexture("Interface/ChatFrame/UI-ChatIM-SizeGrabber-Highlight")
+  grip:SetScript("OnMouseDown", function(_, button)
+    if button ~= "LeftButton" then
+      return
+    end
+    -- the top left corner stays where it is while the bottom right one follows the mouse
+    local left, top = window:GetLeft(), window:GetTop()
+    if left and top then
+      window:ClearAllPoints()
+      window:SetPoint("TOPLEFT", UIParent, "BOTTOMLEFT", left, top)
+    end
+    window:StartSizing("BOTTOMRIGHT")
+  end)
+  grip:SetScript("OnMouseUp", function()
+    window:StopMovingOrSizing()
+    registry.size = { window:GetWidth(), window:GetHeight() }
+  end)
+  window.grip = grip
   window:SetScript("OnShow", function(self)
-    -- smaller screens: the whole window scaled down to fit
+    -- smaller screens: the whole window scaled down to fit (at its first size)
     local width, height = UIParent:GetWidth() or WIN_W, UIParent:GetHeight() or WIN_H
-    self:SetScale(math.min(1, (width - 20) / WIN_W, (height - 20) / WIN_H))
+    local scale = math.min(1, (width - 20) / WIN_W, (height - 20) / WIN_H)
+    self:SetScale(scale)
+    -- as large as the screen at most
+    local maxW, maxH = math.max(WIN_W, (width - 20) / scale), math.max(MIN_H, (height - 20) / scale)
+    if self.SetResizeBounds then
+      self:SetResizeBounds(WIN_W, math.min(MIN_H, WIN_H), maxW, maxH)
+    elseif self.SetMinResize then
+      self:SetMinResize(WIN_W, math.min(MIN_H, WIN_H))
+      if self.SetMaxResize then
+        self:SetMaxResize(maxW, maxH)
+      end
+    end
+    local size = registry.size
+    if size then
+      self:SetSize(math.min(math.max(size[1], WIN_W), maxW), math.min(math.max(size[2], MIN_H), maxH))
+    end
     local pages = FillList(self)
     SelectPage(self, self.wanted or self.current or pages[1])
     self.wanted = nil
@@ -741,9 +797,19 @@ local function GamePage()
   end
 end
 
+-- An addon's icon from its .toc (## IconTexture), or nil.
+local function AddonIcon(name)
+  local get = (C_AddOns and C_AddOns.GetAddOnMetadata) or _G.GetAddOnMetadata
+  if type(get) ~= "function" then
+    return nil
+  end
+  local ok, icon = pcall(get, name, "IconTexture")
+  return ok and type(icon) == "string" and icon ~= "" and icon or nil
+end
+
 function T.RegisterOptions(panel, title, parent)
   local registry = Registry()
-  local page = { panel = panel, name = ShortName(title), parent = parent }
+  local page = { panel = panel, name = ShortName(title), parent = parent, icon = not parent and AddonIcon(addonName) or nil }
   registry.pages[#registry.pages + 1] = page
   panel:Hide()
   pcall(GamePage)
