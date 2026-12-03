@@ -542,7 +542,9 @@ end
 --   T.RegisterLauncher(label, open)                      (a button on the game's Tylesser page and under the list)
 -- Resizable (2026-11-30, the user's "make Tylesser settings page resizable"): the grip in the bottom right corner;
 -- never smaller than WIN_W x MIN_H (the pages are laid out for that width), the size kept for the session. Each
--- addon's row shows its icon (its .toc's IconTexture, the user's wish the same day).
+-- addon's row shows its icon (its .toc's IconTexture, the user's wish the same day); since 2026-12-03 (the user's
+-- "do all", the icons-only offer) only the icon, centred, with the name in a tooltip. Sub-pages (no icon) keep
+-- their names.
 local WIN_W, WIN_H, LIST_W = 1100, 760, 200
 local MIN_H = 600
 
@@ -626,16 +628,39 @@ local function FillList(window)
       button:SetScript("OnClick", function(self)
         SelectPage(window, self.page)
       end)
+      button:SetScript("OnEnter", function(self)
+        if self.iconOnly and GameTooltip and self.page then
+          GameTooltip:SetOwner(self, "ANCHOR_RIGHT")
+          GameTooltip:AddLine(self.page.name)
+          GameTooltip:Show()
+        end
+      end)
+      button:SetScript("OnLeave", function()
+        if GameTooltip then
+          GameTooltip:Hide()
+        end
+      end)
       window.buttons[index] = button
     end
     local sub = page.parent ~= nil
     button:ClearAllPoints()
     button:SetPoint("TOPLEFT", window, "TOPLEFT", sub and 28 or 14, -48 - (index - 1) * 30)
     button:SetWidth(sub and LIST_W - 30 or LIST_W - 16)
-    button:SetText(page.name)
+    -- an addon's row: its icon alone, centred (the name in the tooltip); a sub-page: its name
+    local iconOnly = page.icon ~= nil and not sub
+    button.iconOnly = iconOnly
+    button:SetText(iconOnly and "" or page.name)
     button.icon:SetShown(page.icon ~= nil)
     if page.icon then
       button.icon:SetTexture(page.icon)
+    end
+    button.icon:ClearAllPoints()
+    if iconOnly then
+      button.icon:SetSize(22, 22)
+      button.icon:SetPoint("CENTER", 0, 0)
+    else
+      button.icon:SetSize(20, 20)
+      button.icon:SetPoint("LEFT", 8, 0)
     end
     button.label:ClearAllPoints()
     button.label:SetPoint("LEFT", page.icon and 34 or 12, 0)
