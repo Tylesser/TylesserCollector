@@ -1717,6 +1717,8 @@ local HANDLERS = {
     DB = TylesserCollectorDB
     DB.version = 1
     DB.started = DB.started or Now()
+    -- the window's Alt + drag scale (Tylesser.lua T.Scalable; how it looks, not game data: the build skips it)
+    DB.panelScale = type(DB.panelScale) == "table" and DB.panelScale or {}
     -- an anonymous ID for this install (random, tied to no account or character): the uploads of one install
     -- replace each other on tylesser.com, so a file that grows week after week is never counted twice
     if type(DB.install) ~= "string" or #DB.install < 16 then

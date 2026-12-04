@@ -36,6 +36,9 @@ addon made for your install, never with your account name. `/tcollect id` shows 
 
 ## Commands
 
+Hold Alt and drag a corner of the `/tcollect` window to make it bigger or smaller; Alt + right-click a corner gives it
+its normal size back.
+
 | Command | Action |
 | --- | --- |
 | `/tcollect` | Open or close the window |

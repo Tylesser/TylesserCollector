@@ -861,7 +861,220 @@ function T.OpenOptions(page)
 end
 
 -- This file's own texts in the other languages (Locales files of each addon hold the rest).
+-- Panels scale with Alt + drag (2026-12-04, Ansonia's request in the Tylesser Discord, option A: the whole panel grows
+-- or shrinks, its layout stays as it is). T.Scalable(frame, id, store, opts): `store` is a saved table of the addon
+-- (the scale per id; nil = the panel's own), opts.min / opts.max (default 0.5 / 2), opts.get() / opts.set(scale) for a
+-- panel that keeps a scale setting of its own (the setting is then the store), opts.base (the scale "normal size"
+-- returns to, default 1). While Alt is held, four corner grips of ours show on the panel: drag one and the panel's
+-- opposite corner stays put; Alt + right-click a grip gives it its normal size back. The panel keeps its new size.
+-- A protected panel is never scaled in a fight. After a drag the panel's OnDragStop runs, so panels that remember
+-- their place save it as after a move. Register a panel after its own OnShow / OnHide scripts are set (a later
+-- SetScript drops the helper's hooks; use HookScript), and a docked panel must re-dock in its OnDragStop (a drag
+-- anchors it to UIParent by one corner, so a panel held between two anchors loses its size: leave those out). The
+-- frame's own OnDragStop runs, not hooks on it (HookScript), and a panel that moves from a child (a title bar)
+-- needs an OnDragStop on the frame itself to save its place.
+local SCALE_CORNERS = {
+  TOPLEFT = "BOTTOMRIGHT", TOPRIGHT = "BOTTOMLEFT", BOTTOMLEFT = "TOPRIGHT", BOTTOMRIGHT = "TOPLEFT",
+}
+local SCALE_COORDS = { -- the size grabber points to the bottom right; the other corners are flips of it
+  BOTTOMRIGHT = { 0, 1, 0, 1 }, BOTTOMLEFT = { 1, 0, 0, 1 }, TOPRIGHT = { 0, 1, 1, 0 }, TOPLEFT = { 1, 0, 1, 0 },
+}
+local scalables = {}
+T.scalables = scalables
+local unpackCoords = unpack or table.unpack
+
+local function AltDown()
+  return IsAltKeyDown and IsAltKeyDown() and true or false
+end
+
+local function CanScale(frame)
+  return not (InCombatLockdown and InCombatLockdown() and frame.IsProtected and frame:IsProtected())
+end
+
+local function ShowGrips(frame)
+  local show = frame:IsShown() and AltDown() and CanScale(frame)
+  for _, grip in pairs(frame.tylesserGrips or {}) do
+    grip:SetShown(show)
+  end
+end
+
+local scaleDriver
+local function Driver()
+  if scaleDriver then
+    return
+  end
+  scaleDriver = CreateFrame("Frame")
+  scaleDriver:RegisterEvent("MODIFIER_STATE_CHANGED")
+  scaleDriver:RegisterEvent("PLAYER_REGEN_DISABLED")
+  scaleDriver:RegisterEvent("PLAYER_REGEN_ENABLED")
+  scaleDriver:SetScript("OnEvent", function()
+    for frame in pairs(scalables) do
+      ShowGrips(frame)
+    end
+  end)
+end
+
+-- The panel's scale (its setting's, else the saved one, else nil = its own).
+local function SavedScale(frame)
+  local info = scalables[frame]
+  if info.opts.get then
+    return info.opts.get()
+  end
+  return info.store and info.store[info.id]
+end
+
+local function SetSaved(frame, scale)
+  local info = scalables[frame]
+  if info.opts.set then
+    info.opts.set(scale)
+  elseif info.store then
+    info.store[info.id] = scale
+  end
+end
+
+-- Where `point` of the frame is, in UIParent's units.
+local function PointOf(frame, point)
+  local k = frame:GetEffectiveScale() / UIParent:GetEffectiveScale()
+  local left, bottom, width, height = frame:GetLeft(), frame:GetBottom(), frame:GetWidth(), frame:GetHeight()
+  if not (left and bottom and width and height) then
+    return nil
+  end
+  local x = point:find("LEFT") and left or (left + width)
+  local y = point:find("BOTTOM") and bottom or (bottom + height)
+  return x * k, y * k
+end
+
+-- Scales the frame, keeping `anchor` (a corner) at the same spot on the screen.
+local function ScaleAround(frame, scale, anchor)
+  local x, y = PointOf(frame, anchor)
+  frame:SetScale(scale)
+  if x then
+    local k = frame:GetEffectiveScale() / UIParent:GetEffectiveScale()
+    frame:ClearAllPoints()
+    frame:SetPoint(anchor, UIParent, "BOTTOMLEFT", x / k, y / k)
+  end
+end
+
+local function Remembered(frame)
+  local onStop = frame.GetScript and frame:GetScript("OnDragStop")
+  if onStop then
+    pcall(onStop, frame)
+  end
+end
+
+local function GripDown(grip, button)
+  local frame = grip.panel
+  local info = scalables[frame]
+  if not (info and CanScale(frame)) then
+    return
+  end
+  if button == "RightButton" then
+    ScaleAround(frame, info.opts.base or 1, "TOPLEFT")
+    SetSaved(frame, nil)
+    Remembered(frame)
+    return
+  elseif button ~= "LeftButton" then
+    return
+  end
+  local anchor = SCALE_CORNERS[grip.corner]
+  local ox, oy = PointOf(frame, anchor)
+  if not ox then
+    return
+  end
+  local parentK = frame:GetParent() and (frame:GetParent():GetEffectiveScale() / UIParent:GetEffectiveScale()) or 1
+  local width, height = frame:GetWidth(), frame:GetHeight()
+  local low, high = info.opts.min or 0.5, info.opts.max or 2
+  grip:SetScript("OnUpdate", function()
+    local cx, cy = GetCursorPosition()
+    local ui = UIParent:GetEffectiveScale()
+    cx, cy = cx / ui, cy / ui
+    -- the panel as big as the box from its fixed corner to the pointer (the larger of width and height)
+    local wanted = math.max(math.abs(cx - ox) / width, math.abs(cy - oy) / height) / parentK
+    wanted = math.min(high, math.max(low, wanted))
+    if math.abs(wanted - frame:GetScale()) > 0.002 then
+      frame:SetScale(wanted)
+      local k = frame:GetEffectiveScale() / ui
+      frame:ClearAllPoints()
+      frame:SetPoint(anchor, UIParent, "BOTTOMLEFT", ox / k, oy / k)
+    end
+  end)
+end
+
+local function GripUp(grip)
+  if not grip:GetScript("OnUpdate") then
+    return
+  end
+  grip:SetScript("OnUpdate", nil)
+  local frame = grip.panel
+  local scale = math.floor(frame:GetScale() * 100 + 0.5) / 100
+  local base = scalables[frame].opts.base or 1
+  if math.abs(scale - base) < 0.01 then -- back at its normal size: nothing to keep
+    scale = nil
+  end
+  SetSaved(frame, scale)
+  Remembered(frame)
+end
+
+local function GripTooltip(grip)
+  if not GameTooltip then
+    return
+  end
+  GameTooltip:SetOwner(grip, "ANCHOR_CURSOR")
+  GameTooltip:AddLine(L["Alt + drag: bigger or smaller"])
+  GameTooltip:AddLine(L["Alt + right-click: normal size"], 1, 1, 1)
+  GameTooltip:Show()
+end
+
+function T.Scalable(frame, id, store, opts)
+  if not frame or scalables[frame] then
+    return frame
+  end
+  opts = opts or {}
+  scalables[frame] = { id = id, store = store, opts = opts }
+  Driver()
+  frame.tylesserGrips = {}
+  for corner in pairs(SCALE_CORNERS) do
+    local grip = CreateFrame("Button", nil, frame)
+    grip:SetSize(18, 18)
+    grip:SetPoint(corner, frame, corner, corner:find("LEFT") and 1 or -1, corner:find("TOP") and -1 or 1)
+    grip:SetFrameLevel(frame:GetFrameLevel() + 60)
+    grip:RegisterForClicks("LeftButtonUp", "RightButtonUp")
+    local art = grip:CreateTexture(nil, "OVERLAY")
+    art:SetAllPoints()
+    art:SetTexture("Interface/ChatFrame/UI-ChatIM-SizeGrabber-Highlight")
+    art:SetTexCoord(unpackCoords(SCALE_COORDS[corner]))
+    grip.corner, grip.panel, grip.art = corner, frame, art
+    grip:SetScript("OnMouseDown", GripDown)
+    grip:SetScript("OnMouseUp", GripUp)
+    grip:SetScript("OnHide", GripUp) -- (Alt let go mid-drag: a hidden grip gets no mouse up; the drag ends here)
+    grip:SetScript("OnEnter", GripTooltip)
+    grip:SetScript("OnLeave", function()
+      if GameTooltip then
+        GameTooltip:Hide()
+      end
+    end)
+    grip:Hide()
+    frame.tylesserGrips[corner] = grip
+  end
+  frame:HookScript("OnShow", function(self)
+    local scale = not opts.get and SavedScale(self)
+    if scale and CanScale(self) and math.abs(self:GetScale() - scale) > 0.001 then
+      self:SetScale(scale)
+    end
+    ShowGrips(self)
+  end)
+  frame:HookScript("OnHide", ShowGrips)
+  local scale = not opts.get and SavedScale(frame)
+  if scale and CanScale(frame) then
+    frame:SetScale(scale)
+  end
+  ShowGrips(frame)
+  return frame
+end
+
 T.Translations("deDE", {
+  ["Alt + drag: bigger or smaller"] = "Alt + Ziehen: größer oder kleiner",
+  ["Alt + right-click: normal size"] = "Alt + Rechtsklick: normale Größe",
   ["Tylesser addons have a settings window of their own, with room for everything."] = "Tylesser-Addons haben ein eigenes Einstellungsfenster, mit Platz für alles.",
   ["Open Tylesser settings"] = "Tylesser-Einstellungen öffnen",
   ["Press Ctrl+C to copy, then paste it into your browser."] = "Mit Strg+C kopieren, dann im Browser einfügen.",
@@ -872,6 +1085,8 @@ T.Translations("deDE", {
   ["More addons"] = "Mehr Addons",
 })
 T.Translations("frFR", {
+  ["Alt + drag: bigger or smaller"] = "Alt + glisser : plus grand ou plus petit",
+  ["Alt + right-click: normal size"] = "Alt + clic droit : taille normale",
   ["Tylesser addons have a settings window of their own, with room for everything."] = "Les addons Tylesser ont leur propre fenêtre de réglages, avec de la place pour tout.",
   ["Open Tylesser settings"] = "Ouvrir les réglages Tylesser",
   ["Press Ctrl+C to copy, then paste it into your browser."] = "Ctrl+C pour copier, puis collez-le dans votre navigateur.",
@@ -882,6 +1097,8 @@ T.Translations("frFR", {
   ["More addons"] = "Autres addons",
 })
 T.Translations("esES", {
+  ["Alt + drag: bigger or smaller"] = "Alt + arrastrar: más grande o más pequeño",
+  ["Alt + right-click: normal size"] = "Alt + clic derecho: tamaño normal",
   ["Tylesser addons have a settings window of their own, with room for everything."] = "Los addons de Tylesser tienen su propia ventana de opciones, con sitio para todo.",
   ["Open Tylesser settings"] = "Abrir las opciones de Tylesser",
   ["Press Ctrl+C to copy, then paste it into your browser."] = "Pulsa Ctrl+C para copiar y pégalo en tu navegador.",
@@ -892,6 +1109,8 @@ T.Translations("esES", {
   ["More addons"] = "Más addons",
 })
 T.Translations("ruRU", {
+  ["Alt + drag: bigger or smaller"] = "Alt + перетаскивание: больше или меньше",
+  ["Alt + right-click: normal size"] = "Alt + правый щелчок: обычный размер",
   ["Tylesser addons have a settings window of their own, with room for everything."] = "У аддонов Tylesser своё окно настроек, где всё помещается.",
   ["Open Tylesser settings"] = "Открыть настройки Tylesser",
   ["Press Ctrl+C to copy, then paste it into your browser."] = "Нажмите Ctrl+C, чтобы скопировать, и вставьте в браузер.",
@@ -902,6 +1121,8 @@ T.Translations("ruRU", {
   ["More addons"] = "Другие аддоны",
 })
 T.Translations("ptBR", {
+  ["Alt + drag: bigger or smaller"] = "Alt + arrastar: maior ou menor",
+  ["Alt + right-click: normal size"] = "Alt + clique direito: tamanho normal",
   ["Tylesser addons have a settings window of their own, with room for everything."] = "Os addons da Tylesser têm uma janela de configurações própria, com espaço para tudo.",
   ["Open Tylesser settings"] = "Abrir as configurações da Tylesser",
   ["Press Ctrl+C to copy, then paste it into your browser."] = "Pressione Ctrl+C para copiar e cole no seu navegador.",

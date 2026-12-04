@@ -1184,6 +1184,8 @@ local function Build()
   note:SetText(L["Saved on /reload or logout. Share it with Upload: it goes into the Tylesser - Data addon."])
   frame:SetScript("OnShow", V.Refresh)
   frame:Hide()
+  -- Alt + drag a corner: bigger or smaller (after the OnShow script: SetScript would drop the hook)
+  T.Scalable(frame, "collector", TylesserCollectorDB and TylesserCollectorDB.panelScale)
   V.frame = frame
 end
 
