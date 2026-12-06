@@ -542,10 +542,9 @@ end
 --   T.RegisterLauncher(label, open)                      (a button on the game's Tylesser page and under the list)
 -- Resizable (2026-11-30, the user's "make Tylesser settings page resizable"): the grip in the bottom right corner;
 -- never smaller than WIN_W x MIN_H (the pages are laid out for that width), the size kept for the session. Each
--- addon's row shows its icon (its .toc's IconTexture, the user's wish the same day); since 2026-12-03 (the user's
--- "do all", the icons-only offer) only the icon, centred, with the name in a tooltip. Sub-pages (no icon) keep
--- their names.
-local WIN_W, WIN_H, LIST_W = 1100, 760, 200
+-- addon shows its icon (its .toc's IconTexture, the user's wish the same day): since 2026-12-05 as a square tile (see
+-- FillList), its sub-pages folded under a +/- in the tile's corner.
+local WIN_W, WIN_H, LIST_W = 1100, 760, 140
 local MIN_H = 600
 
 local function Registry()
@@ -584,6 +583,8 @@ local function Ordered()
   return list
 end
 
+local FillList
+
 local function SelectPage(window, page)
   for _, other in ipairs(Registry().pages) do
     if other ~= page and other.panel then
@@ -591,6 +592,13 @@ local function SelectPage(window, page)
     end
   end
   window.current = page
+  -- a sub-page opened from anywhere shows its addon's sub-pages
+  local registry = Registry()
+  registry.unfolded = registry.unfolded or {}
+  if page and page.parent and not registry.unfolded[page.parent] then
+    registry.unfolded[page.parent] = true
+    FillList(window)
+  end
   for _, button in ipairs(window.buttons) do
     local on = button.page == page
     button.mark:SetShown(on)
@@ -608,78 +616,188 @@ local function SelectPage(window, page)
   end
 end
 
--- The list on the left (again on each show: an addon may have registered since).
-local function FillList(window)
-  local pages = Ordered()
-  for index, page in ipairs(pages) do
-    local button = window.buttons[index]
-    if not button then
-      button = T.Button(window, LIST_W - 16, 26, "")
-      button.mark = button:CreateTexture(nil, "OVERLAY")
-      button.mark:SetPoint("TOPLEFT", 2, -3)
-      button.mark:SetPoint("BOTTOMLEFT", 2, 3)
-      button.mark:SetWidth(3)
-      button.mark:SetColorTexture(T.GOLD[1], T.GOLD[2], T.GOLD[3], 1)
-      button.icon = button:CreateTexture(nil, "ARTWORK")
-      button.icon:SetSize(20, 20)
-      button.icon:SetPoint("LEFT", 8, 0)
-      button.icon:SetTexCoord(0.06, 0.94, 0.06, 0.94)
-      button.label:SetJustifyH("LEFT")
-      button:SetScript("OnClick", function(self)
-        SelectPage(window, self.page)
-      end)
-      button:SetScript("OnEnter", function(self)
-        if self.iconOnly and GameTooltip and self.page then
-          GameTooltip:SetOwner(self, "ANCHOR_RIGHT")
-          GameTooltip:AddLine(self.page.name)
-          GameTooltip:Show()
-        end
-      end)
-      button:SetScript("OnLeave", function()
-        if GameTooltip then
-          GameTooltip:Hide()
-        end
-      end)
-      window.buttons[index] = button
+-- The list on the left (again on each show: an addon may have registered since). 2026-12-05 (the user's screenshot:
+-- "buttons are too big", and a button to fold Buff Tracker's sub-pages): each addon is a square tile with its icon
+-- (its name in the tooltip; an addon without an icon shows its name's first letters), three to a row in a 140 px
+-- list (the user, the same day: the list was too wide); an addon with sub-pages has a small +/- in its tile's
+-- corner that shows them as named rows right under its tile's row. Folded by
+-- default, kept for the session (`registry.unfolded`); opening a sub-page unfolds its addon. `window.buttons` lists
+-- the shown tiles and rows in order.
+local TILE, TILE_GAP, TILE_COLS, SUB_H = 34, 5, 3, 22
+
+local function TileTooltip(self)
+  if GameTooltip and self.page then
+    GameTooltip:SetOwner(self, "ANCHOR_RIGHT")
+    GameTooltip:AddLine(self.page.name)
+    if self.subs and #self.subs > 0 then
+      local names = {}
+      for _, sub in ipairs(self.subs) do
+        names[#names + 1] = sub.name
+      end
+      GameTooltip:AddLine(table.concat(names, ", "), 1, 1, 1, true)
     end
-    local sub = page.parent ~= nil
-    button:ClearAllPoints()
-    button:SetPoint("TOPLEFT", window, "TOPLEFT", sub and 28 or 14, -48 - (index - 1) * 30)
-    button:SetWidth(sub and LIST_W - 30 or LIST_W - 16)
-    -- an addon's row: its icon alone, centred (the name in the tooltip); a sub-page: its name
-    local iconOnly = page.icon ~= nil and not sub
-    button.iconOnly = iconOnly
-    button:SetText(iconOnly and "" or page.name)
-    button.icon:SetShown(page.icon ~= nil)
-    if page.icon then
-      button.icon:SetTexture(page.icon)
-    end
-    button.icon:ClearAllPoints()
-    if iconOnly then
-      button.icon:SetSize(22, 22)
-      button.icon:SetPoint("CENTER", 0, 0)
-    else
-      button.icon:SetSize(20, 20)
-      button.icon:SetPoint("LEFT", 8, 0)
-    end
-    button.label:ClearAllPoints()
-    button.label:SetPoint("LEFT", page.icon and 34 or 12, 0)
-    button.label:SetPoint("RIGHT", -6, 0)
-    button.page = page
-    button:Show()
+    GameTooltip:Show()
   end
-  for index = #pages + 1, #window.buttons do
-    window.buttons[index]:Hide()
+end
+
+local function HideTooltip()
+  if GameTooltip then
+    GameTooltip:Hide()
+  end
+end
+
+local function PageButton(window, page)
+  window.pageButtons = window.pageButtons or {}
+  local button = window.pageButtons[page]
+  if button then
+    return button
+  end
+  button = T.Button(window, TILE, TILE, "")
+  button.mark = button:CreateTexture(nil, "OVERLAY")
+  button.mark:SetColorTexture(T.GOLD[1], T.GOLD[2], T.GOLD[3], 1)
+  button.icon = button:CreateTexture(nil, "ARTWORK")
+  button.icon:SetTexCoord(0.06, 0.94, 0.06, 0.94)
+  button.label:SetJustifyH("LEFT")
+  button:SetScript("OnClick", function(self)
+    SelectPage(window, self.page)
+  end)
+  button:SetScript("OnEnter", function(self)
+    if self.iconOnly then
+      TileTooltip(self)
+    end
+  end)
+  button:SetScript("OnLeave", HideTooltip)
+  button.page = page
+  window.pageButtons[page] = button
+  return button
+end
+
+-- The +/- in an addon tile's corner (only for addons with sub-pages).
+local function FoldButton(window, tile)
+  if tile.fold then
+    return tile.fold
+  end
+  local fold = CreateFrame("Button", nil, tile)
+  fold:SetSize(14, 14)
+  fold:SetPoint("BOTTOMRIGHT", tile, "BOTTOMRIGHT", 3, -3)
+  fold:SetFrameLevel(tile:GetFrameLevel() + 5)
+  fold:SetNormalTexture("Interface/Buttons/UI-PlusButton-Up")
+  fold:SetPushedTexture("Interface/Buttons/UI-PlusButton-Down")
+  fold:SetHighlightTexture("Interface/Buttons/UI-PlusButton-Hilight", "ADD")
+  fold:SetScript("OnClick", function()
+    local registry = Registry()
+    registry.unfolded = registry.unfolded or {}
+    registry.unfolded[tile.page] = not registry.unfolded[tile.page] or nil
+    FillList(window)
+    SelectPage(window, window.current)
+  end)
+  fold:SetScript("OnEnter", function(self)
+    TileTooltip(tile)
+  end)
+  fold:SetScript("OnLeave", HideTooltip)
+  tile.fold = fold
+  return fold
+end
+
+local function ShortLabel(name)
+  local letters = tostring(name or "?"):gsub("[^%w ]", ""):gsub("(%w)%w*%s*", "%1")
+  return letters:sub(1, 2):upper()
+end
+
+FillList = function(window)
+  local registry = Registry()
+  registry.unfolded = registry.unfolded or {}
+  local pages = Ordered()
+  local tops, subsOf = {}, {}
+  for _, page in ipairs(pages) do
+    if page.parent then
+      subsOf[page.parent] = subsOf[page.parent] or {}
+      table.insert(subsOf[page.parent], page)
+    else
+      tops[#tops + 1] = page
+    end
+  end
+  for _, button in pairs(window.pageButtons or {}) do
+    button:Hide()
+  end
+  window.buttons = {}
+  local x0, y = 12, -48
+  local col = 0
+  local function NextRow()
+    if col > 0 then
+      y = y - TILE - TILE_GAP
+      col = 0
+    end
+  end
+  for _, top in ipairs(tops) do
+    local tile = PageButton(window, top)
+    tile.iconOnly = true
+    tile.subs = subsOf[top]
+    tile:SetSize(TILE, TILE)
+    tile:ClearAllPoints()
+    tile:SetPoint("TOPLEFT", window, "TOPLEFT", x0 + col * (TILE + TILE_GAP), y)
+    tile:SetText(top.icon and "" or ShortLabel(top.name))
+    tile.icon:ClearAllPoints()
+    tile.icon:SetPoint("TOPLEFT", 4, -4)
+    tile.icon:SetPoint("BOTTOMRIGHT", -4, 4)
+    tile.icon:SetShown(top.icon ~= nil)
+    if top.icon then
+      tile.icon:SetTexture(top.icon)
+    end
+    tile.label:ClearAllPoints()
+    tile.label:SetPoint("CENTER", 0, 0)
+    tile.mark:ClearAllPoints()
+    tile.mark:SetPoint("BOTTOMLEFT", 3, 2)
+    tile.mark:SetPoint("BOTTOMRIGHT", -3, 2)
+    tile.mark:SetHeight(3)
+    tile:Show()
+    window.buttons[#window.buttons + 1] = tile
+    local unfolded = tile.subs and registry.unfolded[top]
+    if tile.subs then
+      local fold = FoldButton(window, tile)
+      fold:SetNormalTexture(unfolded and "Interface/Buttons/UI-MinusButton-Up" or "Interface/Buttons/UI-PlusButton-Up")
+      fold:SetPushedTexture(unfolded and "Interface/Buttons/UI-MinusButton-Down" or "Interface/Buttons/UI-PlusButton-Down")
+      fold:Show()
+    elseif tile.fold then
+      tile.fold:Hide()
+    end
+    col = col + 1
+    if unfolded then
+      -- its sub-pages, named, right under this row
+      NextRow()
+      for _, sub in ipairs(tile.subs) do
+        local row = PageButton(window, sub)
+        row.iconOnly = false
+        row:SetSize(LIST_W - 24, SUB_H)
+        row:ClearAllPoints()
+        row:SetPoint("TOPLEFT", window, "TOPLEFT", x0 + 8, y)
+        row:SetText(sub.name)
+        row.icon:Hide()
+        row.label:ClearAllPoints()
+        row.label:SetPoint("LEFT", 12, 0)
+        row.label:SetPoint("RIGHT", -6, 0)
+        row.mark:ClearAllPoints()
+        row.mark:SetPoint("TOPLEFT", 2, -3)
+        row.mark:SetPoint("BOTTOMLEFT", 2, 3)
+        row.mark:SetWidth(3)
+        row:Show()
+        window.buttons[#window.buttons + 1] = row
+        y = y - SUB_H - 4
+      end
+      y = y - 2
+    elseif col >= TILE_COLS then
+      NextRow()
+    end
   end
   local launchers = Registry().launchers
   for index, launcher in ipairs(launchers) do
     local button = window.launchers[index]
     if not button then
-      button = T.Button(window, LIST_W - 16, 26, "")
+      button = T.Button(window, LIST_W - 20, 26, "")
       window.launchers[index] = button
     end
     button:ClearAllPoints()
-    button:SetPoint("BOTTOMLEFT", window, "BOTTOMLEFT", 14, 16 + (#launchers - index) * 30)
+    button:SetPoint("BOTTOMLEFT", window, "BOTTOMLEFT", 12, 16 + (#launchers - index) * 30)
     button:SetText(launcher.label)
     button:SetScript("OnClick", function()
       pcall(launcher.open)

@@ -1,5 +1,9 @@
 # Changelog
 
+## 1.3.1
+
+- Tylesser settings window: the addon list is narrower: each addon is a small square icon tile, three to a row; an addon with sub-pages (Buff Tracker's Party buffs and Dispels, ...) has a +/- in its tile's corner that shows or hides them.
+
 ## 1.3.0
 
 - Hold **Alt** and drag a corner of the `/tcollect` window to make it bigger or smaller. Alt + right-click a corner gives it its normal size back; each window keeps its size.
