@@ -417,6 +417,7 @@ local function CreateLinkWindow()
   hint:SetPoint("TOP", box, "BOTTOM", 0, -8)
   hint:SetText(L["Press Ctrl+C to copy, then paste it into your browser."])
   window:Hide()
+  T.Gamepad(window, "popup")
   return window
 end
 
@@ -893,6 +894,7 @@ local function Window()
     self.wanted = nil
   end)
   window:Hide()
+  T.Gamepad(window) -- gamepad mode: the cursor moves in it (below)
   registry.window = window
   return window
 end
@@ -1187,6 +1189,170 @@ function T.Scalable(frame, id, store, opts)
     frame:SetScale(scale)
   end
   ShowGrips(frame)
+  T.Gamepad(frame, opts.gamepad)
+  return frame
+end
+
+-- Gamepad mode (2026-12-07, the user's request: every addon usable with the game's gamepad mode on). Forever's
+-- gamepad mode moves a cursor between the buttons and edit boxes of the window in focus (Blizzard_GamepadSmartNavigation,
+-- forever branch), and a window takes part only when GamepadMode.FrameControlsManager:FrameShown(frame) runs as it
+-- opens and FrameHidden(frame) as it closes (Blizzard_GamepadSharedUtility FrameControlsManager.lua: "by manually
+-- calling FrameShown on their OnShow event"; ShowUIPanel does it for Blizzard's panels). Both are Blizzard's taint
+-- barriers (SecureHelper:WrapFunction): called from addon code they refuse to run while the combat restriction is on
+-- (and show "Interface action blocked"), so in a fight the call waits for the fight's end. B (close) runs the
+-- frame's SmartNavigationCloseHandler (inside securecallfunction): ours clicks the frame's own close button, else
+-- hides it. T.Scalable registers every window it gets (opts.gamepad); T.Gamepad(frame, kind) any other. kind: nil
+-- = a window the player opened (it takes the focus); "popup" = a menu or small dialog (the focus goes back to the
+-- window it came from when it closes); "side" = a panel that opens by itself beside another window (restock beside
+-- the vendor): it joins only while the gamepad already works a window, without taking the focus (LT / RT reach
+-- it), so it never takes the controller away from the game; false = never. Never set the manager's flags
+-- (skipGamepadAutoFocus ...) on our frames: its secure code reads them, and a value we wrote would taint it.
+local gamepadFrames, gamepadWaiting = {}, {}
+T.gamepadFrames = gamepadFrames
+local gamepadWatch
+
+local function GamepadManager()
+  local util, mode = _G.InputUtil, _G.GamepadMode
+  if type(util) ~= "table" or type(util.IsGamepadUIEnabled) ~= "function" or type(mode) ~= "table"
+    or type(mode.FrameControlsManager) ~= "table" then
+    return nil
+  end
+  local ok, on = pcall(util.IsGamepadUIEnabled)
+  if ok and on == true then
+    return mode.FrameControlsManager
+  end
+  return nil
+end
+
+-- The manager's own test (SecureHelper IsSecureOrOutOfCombatRestriction), else InCombatLockdown.
+local function GamepadBlocked()
+  local restricted = _G.C_RestrictedActions
+  local kinds = _G.Enum and _G.Enum.AddOnRestrictionType
+  if type(restricted) == "table" and restricted.IsAddOnRestrictionActive and kinds and kinds.Combat then
+    local ok, active = pcall(restricted.IsAddOnRestrictionActive, kinds.Combat)
+    if ok and type(active) == "boolean" then
+      return active
+    end
+  end
+  return InCombatLockdown and InCombatLockdown() and true or false
+end
+
+local function GamepadCall(manager, method, ...)
+  local fn = manager[method]
+  if type(fn) ~= "function" then
+    return
+  end
+  local ok, err = pcall(fn, manager, ...)
+  if not ok and geterrorhandler then
+    geterrorhandler()(err)
+  end
+end
+
+local GamepadTell
+local function GamepadAfterFight()
+  local list = {}
+  for frame in pairs(gamepadWaiting) do
+    list[#list + 1] = frame
+  end
+  for _, frame in ipairs(list) do
+    gamepadWaiting[frame] = nil
+    GamepadTell(frame, frame:IsVisible())
+  end
+end
+
+GamepadTell = function(frame, shown)
+  local manager = GamepadManager()
+  if not manager then
+    gamepadWaiting[frame] = nil
+    return
+  end
+  if GamepadBlocked() then
+    gamepadWaiting[frame] = true
+    if not gamepadWatch then
+      gamepadWatch = CreateFrame("Frame")
+      gamepadWatch:SetScript("OnEvent", GamepadAfterFight)
+      gamepadWatch:RegisterEvent("PLAYER_REGEN_ENABLED")
+    end
+    return
+  end
+  gamepadWaiting[frame] = nil
+  local kind = gamepadFrames[frame]
+  if shown then
+    if kind == "popup" then
+      GamepadCall(manager, "HandlePopupShown", frame)
+    elseif kind == "side" then
+      if manager.isUIFocused == true then
+        GamepadCall(manager, "FrameShown", frame, false, false)
+      end
+    else
+      GamepadCall(manager, "FrameShown", frame)
+    end
+  elseif kind == "popup" then
+    GamepadCall(manager, "HandlePopupHide", frame)
+  else
+    GamepadCall(manager, "FrameHidden", frame)
+  end
+end
+
+-- B on the gamepad: the window's own close button (it may do more than hide: the bank's tells the game), else Hide.
+local function GamepadClose(frame)
+  for _, key in ipairs({ "close", "closeButton", "CloseButton" }) do
+    local button = rawget(frame, key)
+    if type(button) == "table" and button.IsObjectType and button:IsObjectType("Button") and button:IsVisible()
+      and button:GetScript("OnClick") then
+      button:Click()
+      return true
+    end
+  end
+  frame:Hide()
+  return true
+end
+
+-- A game window an addon parks off screen (alpha 0, still shown: Codex's bags, bank, NPC windows) while a window of
+-- its own stands in: ShowUIPanel / the bag event hand the parked one to the gamepad manager, which would put the
+-- cursor on it, off screen. A frame later (after the game's FrameShown, which runs after the window's OnShow) it
+-- leaves the manager's list (FrameHidden, the taint-safe call; the focus goes to the next shown window: ours). Given
+-- back (parked false), it joins again. Never the manager's FocusFrame: not a taint barrier, its navigation would
+-- refuse to start from addon code.
+function T.GamepadParked(frame, parked)
+  if type(frame) ~= "table" or not (C_Timer and C_Timer.After) or not GamepadManager() then
+    return
+  end
+  C_Timer.After(0, function()
+    local manager = GamepadManager()
+    if not manager or GamepadBlocked() or not frame:IsVisible() then
+      return
+    end
+    GamepadCall(manager, parked and "FrameHidden" or "FrameShown", frame)
+  end)
+end
+
+function T.Gamepad(frame, kind)
+  if type(frame) ~= "table" or kind == false or gamepadFrames[frame] or not frame.HookScript then
+    return frame
+  end
+  gamepadFrames[frame] = kind or "window"
+  if rawget(frame, "SmartNavigationCloseHandler") == nil then
+    frame.SmartNavigationCloseHandler = GamepadClose
+  end
+  frame:HookScript("OnShow", function(self)
+    if gamepadFrames[self] == "side" and C_Timer and C_Timer.After then
+      -- a frame later: the window it opens beside (the vendor's) takes the focus first
+      C_Timer.After(0, function()
+        if self:IsVisible() then
+          GamepadTell(self, true)
+        end
+      end)
+    else
+      GamepadTell(self, true)
+    end
+  end)
+  frame:HookScript("OnHide", function(self)
+    GamepadTell(self, false)
+  end)
+  if frame:IsVisible() then
+    GamepadTell(frame, true)
+  end
   return frame
 end
 
