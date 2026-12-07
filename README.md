@@ -59,6 +59,8 @@ Found a bug or have an idea? Type `/tcollect feedback` in game to get the link, 
 No GitHub account? Join the [Tylesser Discord](https://discord.gg/n2rEB6mRxF) and post in #bug-reports or #ideas with
 the addon's tag; each post is copied to GitHub and the bot answers with the link.
 
+Like the addons? You can support them on [Buy Me a Coffee](https://buymeacoffee.com/tylesser). They stay free either way: supporting doesn't unlock anything in the game.
+
 ## Installation
 
 Install from CurseForge or Wago, or download the latest zip from
