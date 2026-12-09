@@ -51,6 +51,13 @@ its normal size back.
 
 Languages: English, German, French, Spanish (Spain and Mexico), Russian and Brazilian Portuguese, following your game client.
 
+## Look
+
+Every Tylesser addon has the same eight looks (themes) as Codex: Runestone (dark stone, gold borders and studs, the
+default), Hearthwood, Classic, Slate, Dusk, Obsidian, Onyx and Bronze. Pick one with **Theme** at the top of the
+Tylesser settings window. One theme goes for every Tylesser addon, and for Codex when it's installed; it shows after a
+reload (**Reload now** in the picker).
+
 ## Feedback
 
 Found a bug or have an idea? Type `/tcollect feedback` in game to get the link, or go straight to

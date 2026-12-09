@@ -8,7 +8,7 @@
 ## X-Wago-ID: O67bBgN3
 ## X-Website: https://tylesser.com/tylessercollector/
 ## IconTexture: Interface\AddOns\TylesserCollector\Media\Icon
-## SavedVariables: TylesserCollectorDB
+## SavedVariables: TylesserCollectorDB, TylesserTheme
 
 Tylesser.lua
 Locales.lua

@@ -44,6 +44,8 @@ T.EMBLEM = MEDIA .. "Emblem"
 T.STUD = MEDIA .. "Stud"
 T.STUD_RUBY = MEDIA .. "StudRuby"
 
+-- The look's colours. T.ApplyTheme sets them to the theme's (in place: code that kept one of these tables sees the
+-- theme too); these defaults are Runestone's.
 T.GOLD = { 0.94, 0.76, 0.31 }
 T.GOLD_DEEP = { 0.78, 0.54, 0.12 }
 T.BRONZE = { 0.54, 0.35, 0.05 }
@@ -54,6 +56,207 @@ T.RUBY = { 0.88, 0.19, 0.31 }
 T.GREY = { 0.35, 0.35, 0.35 }
 T.STONE_TOP = { 0.15, 0.13, 0.18 }
 T.STONE_BOTTOM = { 0.09, 0.07, 0.11 }
+T.FONT_SIZE = 1
+
+-- Themes (2026-12-09, the user's request: "add all theme options that exists in codex addon to all other addons so
+-- players can select their themes for standalone addons"). Codex's eight looks, in Codex's own token format
+-- (Codex/Theme.lua documents it), cut down to what this file draws: panels (T.Stone), title bands, headings, dividers,
+-- buttons, check boxes, edit boxes and the colours above. One theme for every Tylesser addon (the user's choice): it
+-- is picked in the settings window's title bar (T.ShowThemePicker) and kept in the SavedVariable TylesserTheme =
+-- { id, time } that every addon's .toc declares (each addon's file holds a copy; the newest one wins, LoadSavedTheme).
+-- With Codex installed it follows Codex's theme: Codex hands its own loaded theme to T.ApplyTheme(theme, true) and
+-- its theme picks write TylesserTheme (T.NoteTheme); a pick here calls TylesserCodex.SetTheme. A theme shows after
+-- a reload: widgets read it when they are made. Inter (Dusk, Obsidian, Onyx) and IM Fell English SC (Hearthwood) ship
+-- in Media/ with their SIL OFL licence files; Cinzel and IM Fell have no Cyrillic letters (GAME_FONT_LOCALES).
+-- `desc` is a function: this file's translations are registered at its end, after the table is made.
+local GAME_FONT = STANDARD_TEXT_FONT or "Fonts\\FRIZQT__.TTF"
+T.ROUND, T.ROUND_LINE = MEDIA .. "Round", MEDIA .. "RoundLine"
+
+local function Alpha(color, alpha)
+  return { color[1], color[2], color[3], alpha }
+end
+
+local DUSKS = { -- Dusk, Obsidian and Onyx share their shape: one hairline, rounded corners, Inter
+  dusk = { window = { 0.086, 0.098, 0.118 }, raised = { 0.125, 0.145, 0.173 }, card = { 0.106, 0.122, 0.145 },
+    text = { 0.843, 0.859, 0.878 }, muted = { 0.545, 0.576, 0.616 }, accent = { 0.498, 0.722, 0.690 },
+    hair = { 0.15, 0.161, 0.18 }, rule = { 0.141, 0.152, 0.171 }, line = { 0.214, 0.224, 0.241 },
+    buttonLine = { 0.195, 0.213, 0.239 }, alpha = 0.94, name = "Dusk",
+    desc = function() return L["Calm blue-grey, a soft teal, rounded corners."] end },
+  obsidian = { window = { 0.047, 0.047, 0.051 }, raised = { 0.090, 0.090, 0.102 }, card = { 0.067, 0.067, 0.075 },
+    text = { 0.839, 0.831, 0.812 }, muted = { 0.518, 0.506, 0.482 }, accent = { 0.784, 0.635, 0.353 },
+    hair = { 0.114, 0.114, 0.117 }, rule = { 0.104, 0.104, 0.108 }, line = { 0.180, 0.180, 0.184 },
+    buttonLine = { 0.163, 0.163, 0.174 }, alpha = 0.96, name = "Obsidian",
+    desc = function() return L["Near-black with a warm gold accent."] end },
+  onyx = { window = { 0.039, 0.043, 0.047 }, raised = { 0.078, 0.086, 0.098 }, card = { 0.059, 0.067, 0.075 },
+    text = { 0.827, 0.843, 0.863 }, muted = { 0.486, 0.518, 0.553 }, accent = { 0.435, 0.698, 0.659 },
+    hair = { 0.106, 0.110, 0.114 }, rule = { 0.097, 0.101, 0.104 }, line = { 0.174, 0.177, 0.180 },
+    buttonLine = { 0.152, 0.159, 0.170 }, alpha = 0.96, name = "Onyx",
+    desc = function() return L["Cool black with a soft teal."] end },
+}
+local function Dusk(id)
+  local c = DUSKS[id]
+  return {
+    id = id, name = c.name, desc = c.desc, swatch = c.accent,
+    font = { head = MEDIA .. "Inter-SemiBold.ttf", headSize = 1 },
+    text = c.text, muted = c.muted, accent = c.accent, titleText = c.text,
+    panel = { from = c.window, to = c.window, alpha = c.alpha },
+    rings = { { inset = 0, color = c.hair, size = 1 } },
+    round = { window = 10, button = 6, box = 8 },
+    titlebar = { from = Alpha(c.card, c.alpha), to = Alpha(c.card, c.alpha), line = c.line, upper = false },
+    inset = { fill = Alpha(c.card, 0.92), line = c.rule }, divider = c.line,
+    button = { from = c.raised, to = c.raised, line = c.buttonLine, text = c.text, hover = { 1, 1, 1, 0.05 } },
+    sectionCaps = false,
+  }
+end
+
+local SILVER = { 0.66, 0.66, 0.69 }
+local BRASS = { 0.71, 0.51, 0.25 }
+local SLATE_LINE = { 0.18, 0.2, 0.24 }
+local BRONZE_THEME = { window = { 0.098, 0.082, 0.067 }, raised = { 0.157, 0.129, 0.098 },
+  card = { 0.071, 0.059, 0.047 }, gold = { 0.886, 0.714, 0.333 }, line = { 0.416, 0.329, 0.204 },
+  rule = { 0.290, 0.235, 0.161 } }
+T.THEMES = {
+  { id = "runestone", name = "Runestone", desc = function() return L["Dark stone, gold borders and studs."] end, swatch = { 0.94, 0.76, 0.31 },
+    -- the look every Tylesser addon had before themes, kept exactly (three border lines, the shine on buttons)
+    font = { head = MEDIA .. "Cinzel-Bold.ttf", headSize = 1 },
+    text = { 0.91, 0.87, 0.78 }, muted = { 0.72, 0.65, 0.49 }, accent = { 0.94, 0.76, 0.31 },
+    panel = { from = { 0.09, 0.07, 0.11 }, to = { 0.15, 0.13, 0.18 }, alpha = 0.97 },
+    rings = { { inset = 0, color = { 0.78, 0.54, 0.12 } }, { inset = 3, color = { 0.78, 0.54, 0.12 } },
+      { inset = 4, color = { 0.29, 0.18, 0.02 } } },
+    corner = { texture = T.STUD, size = 18 },
+    titlebar = { from = { 0.14, 0.08, 0.04 }, to = { 0.29, 0.16, 0.06 }, line = { 0.78, 0.54, 0.12 }, lineSize = 2,
+      upper = true },
+    divider = { 0.78, 0.54, 0.12 }, edge = { 0.29, 0.18, 0.02 },
+    button = { from = { 0.11, 0.10, 0.14 }, to = { 0.24, 0.22, 0.27 }, line = { 0.54, 0.35, 0.05 },
+      text = { 0.94, 0.76, 0.31 }, hover = { 0.94, 0.76, 0.31, 0.14 }, shine = true },
+    primary = { from = { 0.16, 0.09, 0.04 }, to = { 0.29, 0.16, 0.06 }, line = { 0.78, 0.54, 0.12 }, lineSize = 2,
+      inner = { 0.29, 0.18, 0.02 }, text = { 0.94, 0.76, 0.31 } },
+    field = { fill = { 0.06, 0.05, 0.07 }, line = { 0.54, 0.35, 0.05 }, checkLine = 2 },
+    sectionCaps = true },
+  { id = "hearthwood", name = "Hearthwood", desc = function() return L["Warm wood with brass rivets."] end, swatch = { 0.83, 0.64, 0.29 },
+    font = { head = MEDIA .. "IMFellEnglishSC.ttf", headSize = 1.1 },
+    text = { 0.95, 0.89, 0.8 }, muted = { 0.8, 0.7, 0.54 }, accent = { 0.94, 0.73, 0.33 },
+    titleText = { 0.96, 0.83, 0.54 },
+    panel = { from = { 0.17, 0.1, 0.05 }, to = { 0.3, 0.19, 0.11 }, alpha = 0.97, tile = MEDIA .. "Wood", tileAlpha = 0.9 },
+    rings = { { inset = 0, color = { 0.11, 0.06, 0.02 } }, { inset = 1, color = { 0.54, 0.35, 0.17 } },
+      { inset = 2, color = { 0.11, 0.06, 0.02 } } },
+    corner = { texture = MEDIA .. "Rivet", size = 16 },
+    titlebar = { from = { 0.26, 0.16, 0.06 }, to = { 0.43, 0.27, 0.14 }, line = BRASS, upper = false },
+    inset = { fill = { 0.11, 0.06, 0.02, 0.5 }, line = { 0.71, 0.51, 0.25, 0.5 } }, divider = BRASS,
+    button = { from = { 0.29, 0.18, 0.09 }, to = { 0.48, 0.32, 0.19 }, line = BRASS, text = { 0.96, 0.83, 0.54 },
+      hover = { 0.94, 0.73, 0.33, 0.16 } },
+    sectionCaps = true },
+  { id = "classic", name = "Classic", desc = function() return L["Close to the game's own colours."] end, swatch = { 0.65, 0.11, 0.11 },
+    font = { head = GAME_FONT, headSize = 1.05 },
+    text = { 1, 1, 1 }, muted = { 0.71, 0.71, 0.71 }, accent = { 1, 0.82, 0 },
+    panel = { from = { 0.04, 0.04, 0.05 }, to = { 0.11, 0.11, 0.13 }, alpha = 0.95 },
+    rings = { { inset = 0, color = SILVER }, { inset = 1, color = { 0.23, 0.23, 0.25 } } },
+    titlebar = { from = { 0.09, 0.09, 0.11 }, to = { 0.2, 0.2, 0.23 }, line = SILVER, upper = false },
+    inset = { fill = { 0, 0, 0, 0.45 }, line = { 0.66, 0.66, 0.69, 0.35 } }, divider = { 0.5, 0.5, 0.53 },
+    button = { from = { 0.37, 0.04, 0.04 }, to = { 0.65, 0.11, 0.11 }, line = { 0.16, 0, 0 }, text = { 1, 0.82, 0 },
+      hover = { 1, 0.6, 0.4, 0.15 } },
+    sectionCaps = true },
+  { id = "slate", name = "Slate", desc = function() return L["Flat, quiet and minimal."] end, swatch = { 0.36, 0.78, 1 },
+    font = { head = "Fonts\\ARIALN.TTF", headSize = 1.15 },
+    text = { 0.9, 0.91, 0.93 }, muted = { 0.64, 0.67, 0.71 }, accent = { 0.36, 0.78, 1 },
+    titleText = { 0.9, 0.91, 0.93 },
+    panel = { from = { 0.08, 0.09, 0.11 }, to = { 0.08, 0.09, 0.11 }, alpha = 0.95 },
+    rings = { { inset = 0, color = SLATE_LINE } },
+    corner = { texture = MEDIA .. "Dot", size = 10, color = { 0.36, 0.78, 1, 0.8 } },
+    titlebar = { from = { 0.1, 0.12, 0.14 }, to = { 0.1, 0.12, 0.14 }, line = SLATE_LINE, upper = false },
+    inset = { fill = { 0.06, 0.07, 0.09, 1 }, line = { 0.15, 0.16, 0.2, 1 } }, divider = { 0.27, 0.3, 0.35 },
+    button = { from = { 0.14, 0.15, 0.19 }, to = { 0.14, 0.15, 0.19 }, line = { 0.23, 0.25, 0.3 },
+      text = { 0.9, 0.91, 0.93 }, hover = { 0.36, 0.78, 1, 0.12 } },
+    sectionCaps = true },
+  Dusk("dusk"),
+  Dusk("obsidian"),
+  Dusk("onyx"),
+  { id = "bronze", name = "Bronze", desc = function() return L["Calm warm brown, thin bronze lines, the game's font."] end,
+    swatch = BRONZE_THEME.gold,
+    font = { head = GAME_FONT, headSize = 1 },
+    text = { 0.910, 0.875, 0.800 }, muted = { 0.659, 0.612, 0.533 }, accent = BRONZE_THEME.gold,
+    panel = { from = BRONZE_THEME.window, to = BRONZE_THEME.window, alpha = 0.92 },
+    rings = { { inset = 0, color = BRONZE_THEME.line } },
+    titlebar = { from = Alpha(BRONZE_THEME.card, 0.9), to = Alpha(BRONZE_THEME.card, 0.9), line = BRONZE_THEME.rule,
+      upper = false },
+    inset = { fill = Alpha(BRONZE_THEME.card, 0.7), line = BRONZE_THEME.rule }, divider = BRONZE_THEME.line,
+    button = { from = BRONZE_THEME.raised, to = BRONZE_THEME.raised, line = BRONZE_THEME.line,
+      text = BRONZE_THEME.gold, hover = Alpha(BRONZE_THEME.gold, 0.08) },
+    sectionCaps = false },
+}
+
+function T.ThemeByID(id)
+  for _, theme in ipairs(T.THEMES) do
+    if theme.id == id then
+      return theme
+    end
+  end
+end
+
+local function Copy3(target, source)
+  if type(source) == "table" then
+    target[1], target[2], target[3] = source[1] or 0, source[2] or 0, source[3] or 0
+  end
+end
+
+-- A theme with everything this file draws filled in: Codex's themes (handed in by Codex) and the cut-down ones above
+-- leave out what they don't need. The theme itself is never changed.
+local function Complete(def)
+  local theme = {}
+  for key, value in pairs(def) do
+    theme[key] = value
+  end
+  theme.font = type(def.font) == "table" and def.font or {}
+  theme.accent = def.accent or { 1, 0.82, 0 }
+  theme.text = def.text or { 1, 1, 1 }
+  theme.muted = def.muted or { 0.7, 0.7, 0.7 }
+  theme.titleText = def.titleText or theme.accent
+  theme.panel = type(def.panel) == "table" and def.panel or { from = { 0.06, 0.06, 0.07 }, to = { 0.11, 0.11, 0.12 } }
+  theme.rings = type(def.rings) == "table" and def.rings[1] and def.rings or { { inset = 0, color = { 0.35, 0.35, 0.38 } } }
+  local firstLine = theme.rings[1].color
+  theme.titlebar = type(def.titlebar) == "table" and def.titlebar or { from = theme.panel.from, to = theme.panel.to,
+    line = firstLine }
+  theme.button = type(def.button) == "table" and def.button or { from = theme.panel.from, to = theme.panel.to,
+    line = firstLine, text = theme.accent }
+  theme.divider = def.divider or theme.titlebar.line or firstLine
+  theme.edge = def.edge or (theme.rings[2] and theme.rings[2].color) or theme.panel.from
+  theme.primary = type(def.primary) == "table" and def.primary or { from = theme.button.from, to = theme.button.to,
+    line = theme.accent, text = theme.button.text or theme.accent }
+  local inset = type(def.inset) == "table" and def.inset or {}
+  theme.field = type(def.field) == "table" and def.field or { fill = inset.fill or { 0, 0, 0, 0.5 },
+    line = theme.button.line or firstLine }
+  return theme
+end
+
+-- Makes `def` (one of T.THEMES, or Codex's loaded theme with fromHost) the look of the widgets made from now on.
+function T.ApplyTheme(def, fromHost)
+  if type(def) ~= "table" then
+    return
+  end
+  local theme = Complete(def)
+  T.THEME, T.themeFromHost = theme, fromHost and true or nil
+  Copy3(T.GOLD, theme.accent)
+  Copy3(T.GOLD_DEEP, theme.divider)
+  Copy3(T.BRONZE, theme.button.line or theme.divider)
+  Copy3(T.EDGE, theme.edge)
+  Copy3(T.PARCHMENT, theme.text)
+  Copy3(T.MUTED, theme.muted)
+  Copy3(T.STONE_BOTTOM, theme.panel.from)
+  Copy3(T.STONE_TOP, theme.panel.to)
+  local head = type(theme.font.head) == "string" and theme.font.head or GAME_FONT
+  local latinOnly = head:find("Cinzel") or head:find("IMFell")
+  T.FONT = (latinOnly and GAME_FONT_LOCALES[T.LOCALE]) and GAME_FONT or head
+  T.FONT_SIZE = type(theme.font.headSize) == "number" and theme.font.headSize or 1
+end
+T.ApplyTheme(T.THEMES[1])
+
+-- The theme's corner radius for "window", "button" or "box", or nil (square corners).
+local function Radius(kind)
+  local round = T.THEME and T.THEME.round
+  local radius = type(round) == "table" and round[kind]
+  return type(radius) == "number" and radius > 0 and radius or nil
+end
+T.Radius = Radius
 
 -- Fills a texture with a gradient; VERTICAL runs from `from` at the bottom to `to` at the top.
 function T.Gradient(texture, orientation, from, to, alphaFrom, alphaTo)
@@ -73,9 +276,10 @@ function T.Gradient(texture, orientation, from, to, alphaFrom, alphaTo)
   end
 end
 
--- Cinzel at `size`, with the game font as fallback if the file can't be loaded.
+-- The theme's heading font (Cinzel in Runestone) at `size`, with the game font as fallback if the file can't be loaded.
 function T.Font(fontString, size, color)
-  if not fontString:SetFont(T.FONT, size, "") then
+  local scaled = math.floor(size * (T.FONT_SIZE or 1) + 0.5)
+  if not fontString:SetFont(T.FONT, scaled, "") then
     fontString:SetFontObject(size >= 16 and "GameFontNormalLarge" or "GameFontNormal")
   end
   fontString:SetShadowOffset(1, -1)
@@ -83,6 +287,15 @@ function T.Font(fontString, size, color)
   color = color or T.GOLD
   fontString:SetTextColor(color[1], color[2], color[3])
 end
+
+-- A text in capitals when the theme writes its headings so (Runestone), else as it is.
+local function Caps(text, upper)
+  if type(text) ~= "string" then
+    return text
+  end
+  return upper and text:upper() or text
+end
+T.Caps = Caps
 
 -- A rectangle of lines `inset` units in from the frame's edges.
 function T.Outline(frame, inset, color, thickness, layer, sublevel)
@@ -114,6 +327,93 @@ function T.ColorLines(lines, color, alpha)
   end
 end
 
+-- Rounded corners (Dusk, Obsidian, Onyx), as Codex draws them (Codex/Widgets.lua UI.RoundFill / UI.RoundLine): a
+-- rounded box is nine pieces, four quarters of Media/Round (a smooth white disc) in the corners and plain rectangles
+-- between them; its hairline is four quarters of Media/RoundLine and four 1 px lines. A corner quarter keeps its
+-- texture: SetColorTexture on it tints it (so T.ColorLines can recolour rounded lines too).
+local QUARTERS = { -- point, texcoords, x / y sign of the inset
+  { "TOPLEFT", 0, 0.5, 0, 0.5, 1, -1 }, { "TOPRIGHT", 0.5, 1, 0, 0.5, -1, -1 },
+  { "BOTTOMLEFT", 0, 0.5, 0.5, 1, 1, 1 }, { "BOTTOMRIGHT", 0.5, 1, 0.5, 1, -1, 1 },
+}
+local function TintQuarter(self, r, g, b, a)
+  self:SetVertexColor(r, g, b, a or 1)
+end
+local function Quarter(piece, path, q)
+  piece:SetTexture(path)
+  piece:SetTexCoord(q[2], q[3], q[4], q[5])
+  piece.SetColorTexture = TintQuarter
+end
+local function Paint(pieces, color, alpha)
+  for _, piece in ipairs(pieces) do
+    piece:SetColorTexture(color[1], color[2], color[3], alpha or color[4] or 1)
+  end
+end
+
+-- A flat rounded fill over `box`, drawn as textures of `frame`. opts: layer, sublevel, alpha. pieces.middle is the
+-- big middle piece.
+function T.RoundFill(frame, box, radius, color, opts)
+  opts = opts or {}
+  local pieces = {}
+  local function Piece()
+    local piece = frame:CreateTexture(nil, opts.layer or "BACKGROUND", nil, opts.sublevel)
+    pieces[#pieces + 1] = piece
+    return piece
+  end
+  for _, q in ipairs(QUARTERS) do
+    local piece = Piece()
+    Quarter(piece, T.ROUND, q)
+    piece:SetSize(radius, radius)
+    piece:SetPoint(q[1], box, q[1], 0, 0)
+  end
+  local top = Piece()
+  top:SetPoint("TOPLEFT", box, "TOPLEFT", radius, 0)
+  top:SetPoint("BOTTOMRIGHT", box, "TOPRIGHT", -radius, -radius)
+  local bottom = Piece()
+  bottom:SetPoint("TOPLEFT", box, "BOTTOMLEFT", radius, radius)
+  bottom:SetPoint("BOTTOMRIGHT", box, "BOTTOMRIGHT", -radius, 0)
+  local middle = Piece()
+  middle:SetPoint("TOPLEFT", box, "TOPLEFT", 0, -radius)
+  middle:SetPoint("BOTTOMRIGHT", box, "BOTTOMRIGHT", 0, radius)
+  pieces.middle = middle
+  Paint(pieces, color, opts.alpha)
+  return pieces
+end
+
+-- A rounded 1 px line along the edge of `box`. opts: layer, sublevel.
+function T.RoundLine(frame, box, radius, color, opts)
+  opts = opts or {}
+  local pieces = {}
+  local function Piece()
+    local piece = frame:CreateTexture(nil, opts.layer or "BORDER", nil, opts.sublevel)
+    pieces[#pieces + 1] = piece
+    return piece
+  end
+  for _, q in ipairs(QUARTERS) do
+    local piece = Piece()
+    Quarter(piece, T.ROUND_LINE, q)
+    piece:SetSize(radius, radius)
+    piece:SetPoint(q[1], box, q[1], 0, 0)
+  end
+  local top = Piece()
+  top:SetPoint("TOPLEFT", box, "TOPLEFT", radius, 0)
+  top:SetPoint("TOPRIGHT", box, "TOPRIGHT", -radius, 0)
+  top:SetHeight(1)
+  local bottom = Piece()
+  bottom:SetPoint("BOTTOMLEFT", box, "BOTTOMLEFT", radius, 0)
+  bottom:SetPoint("BOTTOMRIGHT", box, "BOTTOMRIGHT", -radius, 0)
+  bottom:SetHeight(1)
+  local left = Piece()
+  left:SetPoint("TOPLEFT", box, "TOPLEFT", 0, -radius)
+  left:SetPoint("BOTTOMLEFT", box, "BOTTOMLEFT", 0, radius)
+  left:SetWidth(1)
+  local right = Piece()
+  right:SetPoint("TOPRIGHT", box, "TOPRIGHT", 0, -radius)
+  right:SetPoint("BOTTOMRIGHT", box, "BOTTOMRIGHT", 0, radius)
+  right:SetWidth(1)
+  Paint(pieces, color)
+  return pieces
+end
+
 -- Double gold border, as on icons and party buttons. Recolor it with T.SetBorderColor.
 function T.DoubleBorder(frame, color, layer)
   local border = {
@@ -136,6 +436,23 @@ function T.Stud(parent, size, ruby, layer)
   return stud
 end
 
+-- The theme's corner piece (Runestone's stud, Hearthwood's rivet, Slate's dot) at `size` (Runestone's 18 = the
+-- piece's own size), or nil when the theme has none.
+local function CornerPiece(parent, size, layer)
+  local corner = T.THEME.corner
+  if type(corner) ~= "table" or not corner.texture then
+    return nil
+  end
+  local piece = parent:CreateTexture(nil, layer or "OVERLAY", nil, 7)
+  piece:SetTexture(corner.texture)
+  local own = math.max(4, math.floor((corner.size or 18) * size / 18 + 0.5))
+  piece:SetSize(own, own)
+  if corner.color then
+    piece:SetVertexColor(corner.color[1], corner.color[2], corner.color[3], corner.color[4] or 1)
+  end
+  return piece
+end
+
 function T.Emblem(parent, size, layer)
   local emblem = parent:CreateTexture(nil, layer or "ARTWORK")
   emblem:SetTexture(T.EMBLEM)
@@ -148,67 +465,101 @@ function T.TextIcon(path, size)
   return "|T" .. path .. ":" .. (size or 0) .. "|t"
 end
 
--- Chat prefix: a stud and the addon's name in gold.
+-- Chat prefix: a stud and the addon's name in the theme's accent.
 function T.Prefix(name)
-  return T.TextIcon(T.STUD, 12) .. " |cfff0c24e" .. name .. ":|r "
+  local gold = T.GOLD
+  return T.TextIcon(T.STUD, 12) .. (" |cff%02x%02x%02x"):format(math.floor(gold[1] * 255 + 0.5),
+    math.floor(gold[2] * 255 + 0.5), math.floor(gold[3] * 255 + 0.5)) .. name .. ":|r "
 end
 
--- Turns `frame` into a runestone panel: stone background, double gold border, studs in the corners.
+-- Turns `frame` into a panel of the theme (Runestone: stone background, double gold border, studs in the corners).
+-- studSize 0 = no corner pieces. Returns the background (a rounded panel's middle piece).
 function T.Stone(frame, studSize)
-  local background = frame:CreateTexture(nil, "BACKGROUND", nil, -8)
-  background:SetPoint("TOPLEFT", 1, -1)
-  background:SetPoint("BOTTOMRIGHT", -1, 1)
-  T.Gradient(background, "VERTICAL", T.STONE_BOTTOM, T.STONE_TOP, 0.97, 0.97)
-  T.Outline(frame, 0, T.GOLD_DEEP, 1, "BORDER")
-  T.Outline(frame, 3, T.GOLD_DEEP, 1, "BORDER")
-  T.Outline(frame, 4, T.EDGE, 1, "BORDER")
-  if studSize ~= 0 then
-    studSize = studSize or 18
-    local corners = { { "TOPLEFT", 1, -1 }, { "TOPRIGHT", -1, -1 }, { "BOTTOMLEFT", 1, 1 }, { "BOTTOMRIGHT", -1, 1 } }
-    for _, corner in ipairs(corners) do
-      local stud = T.Stud(frame, studSize)
-      stud:SetPoint("CENTER", frame, corner[1], corner[2], corner[3])
+  local theme = T.THEME
+  local panel = theme.panel
+  local alpha = panel.alpha or 0.97
+  local radius = Radius("window")
+  local background
+  if radius then
+    local pieces = T.RoundFill(frame, frame, radius, panel.from, { layer = "BACKGROUND", sublevel = -8, alpha = alpha })
+    background = pieces.middle
+    frame.tylesserRound = pieces
+    T.RoundLine(frame, frame, radius, theme.rings[1].color)
+  else
+    background = frame:CreateTexture(nil, "BACKGROUND", nil, -8)
+    background:SetPoint("TOPLEFT", 1, -1)
+    background:SetPoint("BOTTOMRIGHT", -1, 1)
+    T.Gradient(background, "VERTICAL", panel.from, panel.to, alpha, alpha)
+    if panel.tile then
+      local tile = frame:CreateTexture(nil, "BACKGROUND", nil, -7)
+      tile:SetAllPoints(background)
+      tile:SetTexture(panel.tile, "REPEAT", "REPEAT")
+      if tile.SetHorizTile then
+        tile:SetHorizTile(true)
+        tile:SetVertTile(true)
+      end
+      tile:SetAlpha(panel.tileAlpha or 1)
+      frame.tylesserTile = tile
+    end
+    for _, ring in ipairs(theme.rings) do
+      T.Outline(frame, ring.inset or 0, ring.color, ring.size or 1, "BORDER")
+    end
+    if studSize ~= 0 then
+      local corners = { { "TOPLEFT", 1, -1 }, { "TOPRIGHT", -1, -1 }, { "BOTTOMLEFT", 1, 1 }, { "BOTTOMRIGHT", -1, 1 } }
+      for _, corner in ipairs(corners) do
+        local piece = CornerPiece(frame, studSize or 18)
+        if piece then
+          piece:SetPoint("CENTER", frame, corner[1], corner[2], corner[3])
+        end
+      end
     end
   end
   frame.tylesserBackground = background
   return background
 end
 
--- A bronze title band across the top of a stone panel, with the emblem and the title in Cinzel.
+-- A title band across the top of a panel, with the emblem and the title in the theme's heading font.
 function T.TitleBar(frame, text, height)
   height = height or 28
+  local bar = T.THEME.titlebar
   local band = CreateFrame("Frame", nil, frame)
   band:SetPoint("TOPLEFT", 5, -5)
   band:SetPoint("TOPRIGHT", -5, -5)
   band:SetHeight(height)
   local fill = band:CreateTexture(nil, "BACKGROUND")
   fill:SetAllPoints()
-  T.Gradient(fill, "VERTICAL", { 0.14, 0.08, 0.04 }, { 0.29, 0.16, 0.06 })
+  T.Gradient(fill, "VERTICAL", bar.from, bar.to, bar.from[4] or 1, bar.to[4] or 1)
   local line = band:CreateTexture(nil, "BORDER")
   line:SetPoint("BOTTOMLEFT")
   line:SetPoint("BOTTOMRIGHT")
-  line:SetHeight(2)
-  line:SetColorTexture(T.GOLD_DEEP[1], T.GOLD_DEEP[2], T.GOLD_DEEP[3], 1)
+  line:SetHeight(bar.lineSize or 1)
+  local lineColor = bar.line or T.GOLD_DEEP
+  line:SetColorTexture(lineColor[1], lineColor[2], lineColor[3], 1)
   local emblem = T.Emblem(band, height - 4)
   emblem:SetPoint("LEFT", 6, 1)
   band.title = band:CreateFontString(nil, "OVERLAY")
-  T.Font(band.title, 13)
+  T.Font(band.title, 13, T.THEME.titleText)
   band.title:SetPoint("LEFT", emblem, "RIGHT", 8, 0)
-  band.title:SetText(text and text:upper())
+  band.title:SetText(Caps(text, bar.upper))
   return band
 end
 
--- "◆ TEXT ◆" heading with gold lines running out to both sides.
+-- A heading with lines running out to both sides: "◆ TEXT ◆" in Runestone (studs, capitals), the theme's corner
+-- piece or nothing between text and lines in the others.
 function T.Heading(parent, text, width)
   local heading = CreateFrame("Frame", nil, parent)
   heading:SetSize(width or 260, 16)
   heading.text = heading:CreateFontString(nil, "OVERLAY")
   T.Font(heading.text, 11)
   heading.text:SetPoint("CENTER")
-  local left = T.Stud(heading, 10, false, "ARTWORK")
-  left:SetPoint("RIGHT", heading.text, "LEFT", -5, 0)
-  local right = T.Stud(heading, 10, false, "ARTWORK")
-  right:SetPoint("LEFT", heading.text, "RIGHT", 5, 0)
+  local left = CornerPiece(heading, 10, "ARTWORK")
+  local right = CornerPiece(heading, 10, "ARTWORK")
+  if left and right then
+    left:SetPoint("RIGHT", heading.text, "LEFT", -5, 0)
+    right:SetPoint("LEFT", heading.text, "RIGHT", 5, 0)
+  else
+    left, right = heading.text, heading.text
+  end
   local lineLeft = heading:CreateTexture(nil, "BORDER")
   lineLeft:SetHeight(1)
   lineLeft:SetPoint("LEFT")
@@ -219,16 +570,17 @@ function T.Heading(parent, text, width)
   lineRight:SetPoint("LEFT", right, "RIGHT", 4, 0)
   lineRight:SetPoint("RIGHT")
   T.Gradient(lineRight, "HORIZONTAL", T.GOLD_DEEP, T.GOLD_DEEP, 1, 0)
+  local upper = T.THEME.sectionCaps ~= false
   function heading:SetText(value)
-    self.text:SetText(value and value:upper() or "")
+    self.text:SetText(Caps(value or "", upper))
   end
   heading:SetText(text)
   return heading
 end
 
 -- A thin line between the groups of an options page (2026-11-28, the user's request: the sections of the settings
--- ran together): gold in the middle, fading out to both ends. A frame `width` wide and `height` high with the line
--- across its middle, to anchor the next row under.
+-- ran together): the theme's line colour in the middle, fading out to both ends. A frame `width` wide and `height`
+-- high with the line across its middle, to anchor the next row under.
 function T.Divider(parent, width, height)
   local divider = CreateFrame("Frame", nil, parent)
   divider:SetSize(width or 540, height or 13)
@@ -247,34 +599,56 @@ function T.Divider(parent, width, height)
 end
 
 local function ButtonState(button)
-  local color = button:IsEnabled() and (button.textColor or T.GOLD) or T.GREY
+  local color = button:IsEnabled() and (button.textColor or button.tylesserText or T.GOLD) or T.GREY
   button.label:SetTextColor(color[1], color[2], color[3])
 end
 
--- Stone button with a bronze border. `primary` gives the bigger gold-framed button with Cinzel text.
+-- Draws the theme's button look on `button` (a Button of any kind: T.Button's, or a secure one of ours).
+-- `primary` gives the bigger accent-framed button with the heading font.
+local function ButtonLook(button, primary)
+  local theme = T.THEME
+  local look = primary and theme.primary or theme.button
+  local radius = Radius("button")
+  local glowBox
+  if radius then
+    local pieces = T.RoundFill(button, button, radius, look.from, { layer = "BACKGROUND" })
+    T.RoundLine(button, button, radius, look.line or T.BRONZE)
+    glowBox = pieces
+  else
+    local fill = button:CreateTexture(nil, "BACKGROUND")
+    fill:SetPoint("TOPLEFT", 1, -1)
+    fill:SetPoint("BOTTOMRIGHT", -1, 1)
+    T.Gradient(fill, "VERTICAL", look.from, look.to, look.from[4] or 1, look.to[4] or 1)
+    T.Outline(button, 0, look.line or T.BRONZE, look.lineSize or 1)
+    if look.inner then
+      T.Outline(button, 2, look.inner, 1)
+    end
+    if theme.button.shine then
+      local shine = button:CreateTexture(nil, "BORDER", nil, 1)
+      shine:SetPoint("TOPLEFT", primary and 3 or 1, primary and -3 or -1)
+      shine:SetPoint("TOPRIGHT", primary and -3 or -1, primary and -3 or -1)
+      shine:SetHeight(1)
+      shine:SetColorTexture(1, 0.95, 0.75, 0.22)
+    end
+    glowBox = fill
+  end
+  local hover = theme.button.hover or Alpha(T.GOLD, 0.14)
+  if radius then
+    T.RoundFill(button, button, radius, hover, { layer = "HIGHLIGHT" })
+  else
+    local glow = button:CreateTexture(nil, "HIGHLIGHT")
+    glow:SetAllPoints(glowBox)
+    glow:SetColorTexture(hover[1], hover[2], hover[3], hover[4] or 0.14)
+  end
+  button.tylesserText = look.text or theme.button.text or T.GOLD
+end
+T.ButtonLook = ButtonLook
+
+-- A button of the theme. `primary` gives the bigger accent-framed button with the heading font.
 function T.Button(parent, width, height, text, primary)
   local button = CreateFrame("Button", nil, parent)
   button:SetSize(width, height)
-  local fill = button:CreateTexture(nil, "BACKGROUND")
-  fill:SetPoint("TOPLEFT", 1, -1)
-  fill:SetPoint("BOTTOMRIGHT", -1, 1)
-  if primary then
-    T.Gradient(fill, "VERTICAL", { 0.16, 0.09, 0.04 }, { 0.29, 0.16, 0.06 })
-    T.Outline(button, 0, T.GOLD_DEEP, 2)
-    T.Outline(button, 2, T.EDGE, 1)
-  else
-    T.Gradient(fill, "VERTICAL", { 0.11, 0.10, 0.14 }, { 0.24, 0.22, 0.27 })
-    T.Outline(button, 0, T.BRONZE, 1)
-  end
-  local shine = button:CreateTexture(nil, "BORDER", nil, 1)
-  shine:SetPoint("TOPLEFT", primary and 3 or 1, primary and -3 or -1)
-  shine:SetPoint("TOPRIGHT", primary and -3 or -1, primary and -3 or -1)
-  shine:SetHeight(1)
-  shine:SetColorTexture(1, 0.95, 0.75, 0.22)
-  local glow = button:CreateTexture(nil, "HIGHLIGHT")
-  glow:SetAllPoints(fill)
-  glow:SetColorTexture(T.GOLD[1], T.GOLD[2], T.GOLD[3], 0.14)
-
+  ButtonLook(button, primary)
   button.label = button:CreateFontString(nil, "OVERLAY")
   if primary then
     T.Font(button.label, 11)
@@ -289,7 +663,7 @@ function T.Button(parent, width, height, text, primary)
   button:HookScript("OnEnable", ButtonState)
   button:HookScript("OnDisable", ButtonState)
   if text then
-    button:SetText(primary and text:upper() or text)
+    button:SetText(primary and Caps(text, T.THEME.titlebar.upper) or text)
   end
   ButtonState(button)
   return button
@@ -301,15 +675,16 @@ function T.CloseButton(parent)
   return button
 end
 
--- Check box with a bronze frame and a gold tick. The label is `check.Text` (also `check.label`).
+-- Check box of the theme (Runestone: a bronze frame and a gold tick). The label is `check.Text` (also `check.label`).
 function T.Check(parent, label, fontObject)
+  local field = T.THEME.field
   local check = CreateFrame("CheckButton", nil, parent)
   check:SetSize(22, 22)
   local box = check:CreateTexture(nil, "BACKGROUND")
   box:SetPoint("TOPLEFT", 4, -4)
   box:SetPoint("BOTTOMRIGHT", -4, 4)
-  box:SetColorTexture(0.06, 0.05, 0.07, 1)
-  T.Outline(check, 3, T.BRONZE, 2)
+  box:SetColorTexture(field.fill[1], field.fill[2], field.fill[3], 1)
+  T.Outline(check, 3, field.line, field.checkLine or 1)
   local glow = check:CreateTexture(nil, "HIGHLIGHT")
   glow:SetAllPoints(box)
   glow:SetColorTexture(T.GOLD[1], T.GOLD[2], T.GOLD[3], 0.2)
@@ -333,8 +708,9 @@ function T.Check(parent, label, fontObject)
 end
 
 -- Restyles an edit box made from InputBoxTemplate or SearchBoxTemplate: hides the template's frame
--- and draws a dark field with a bronze border instead.
+-- and draws a dark field with the theme's line instead.
 function T.EditBox(box)
+  local look = T.THEME.field
   local name = box:GetName()
   for _, key in ipairs({ "Left", "Middle", "Mid", "Right" }) do
     local region = box[key] or (name and _G[name .. key])
@@ -349,8 +725,8 @@ function T.EditBox(box)
   local fill = field:CreateTexture(nil, "BACKGROUND")
   fill:SetPoint("TOPLEFT", 1, -1)
   fill:SetPoint("BOTTOMRIGHT", -1, 1)
-  fill:SetColorTexture(0.06, 0.05, 0.07, 0.95)
-  T.Outline(field, 0, T.BRONZE, 1)
+  fill:SetColorTexture(look.fill[1], look.fill[2], look.fill[3], 0.95)
+  T.Outline(field, 0, look.line, 1)
   return field
 end
 
@@ -495,7 +871,7 @@ function T.OptionsPage(panel, name, subtitle, noVersion)
   local title = panel:CreateFontString(nil, "OVERLAY")
   T.Font(title, 18)
   title:SetPoint("TOP", emblem, "BOTTOM", 0, -4)
-  title:SetText(name:upper())
+  title:SetText(Caps(name, T.THEME.sectionCaps ~= false))
   local tagline = panel:CreateFontString(nil, "OVERLAY")
   T.Font(tagline, 9, T.MUTED)
   tagline:SetPoint("TOP", title, "BOTTOM", 0, -4)
@@ -833,6 +1209,20 @@ local function Window()
   close:SetScript("OnClick", function()
     window:Hide()
   end)
+  -- the theme of every Tylesser addon (2026-12-09): the picker opens under this button
+  local themeButton = T.Button(window, 150, 20, "")
+  themeButton:SetPoint("RIGHT", close, "LEFT", -8, 0)
+  function themeButton:Refresh()
+    local id = registry.theme and registry.theme.id or T.THEME.id
+    local theme = T.ThemeByID(id)
+    self:SetText(L["Theme: %s"]:format(theme and theme.name or id))
+  end
+  themeButton:SetScript("OnClick", function(self)
+    T.ShowThemePicker(self)
+  end)
+  themeButton:SetScript("OnShow", themeButton.Refresh)
+  themeButton:Refresh()
+  window.themeButton = themeButton
   if UISpecialFrames then
     table.insert(UISpecialFrames, "TylesserSettingsWindow") -- Esc closes it
   end
@@ -978,6 +1368,234 @@ function T.OpenOptions(page)
     window:Show()
   end
   window:Raise()
+end
+
+-- The theme choice (see "Themes" at the top). registry.theme = { id, time } is the newest choice seen this session;
+-- registry.themeShown the theme this session's windows were made in (a different choice shows after a reload).
+local function SavedTheme(registry)
+  local saved = _G.TylesserTheme
+  if type(saved) == "table" and type(saved.id) == "string" and T.ThemeByID(saved.id) then
+    local when = tonumber(saved.time) or 0
+    if not registry.theme or when > (registry.theme.time or 0) then
+      registry.theme = { id = saved.id, time = when }
+    end
+  end
+  if registry.theme then
+    _G.TylesserTheme = { id = registry.theme.id, time = registry.theme.time } -- every addon saves the newest
+  end
+end
+
+local function ApplyChosen()
+  local registry = Registry()
+  if T.themeFromHost then
+    return
+  end
+  local theme = registry.theme and T.ThemeByID(registry.theme.id) or T.THEMES[1]
+  if T.THEME.id ~= theme.id then
+    T.ApplyTheme(theme)
+  end
+  registry.themeShown = registry.themeShown or theme.id
+end
+
+-- Records a theme choice: Codex calls it with its own theme at load (keep = true: no change when it is already the
+-- choice) and when the player picks one there.
+function T.NoteTheme(id, keep)
+  if type(id) ~= "string" then
+    return
+  end
+  local registry = Registry()
+  if keep and registry.theme and registry.theme.id == id then
+    _G.TylesserTheme = { id = id, time = registry.theme.time }
+    return
+  end
+  registry.theme = { id = id, time = time and time() or 0 }
+  _G.TylesserTheme = { id = id, time = registry.theme.time }
+  if keep then
+    registry.themeShown = registry.themeShown or id
+  end
+  if registry.window and registry.window.themeButton then
+    registry.window.themeButton:Refresh()
+  end
+end
+
+-- A pick in the theme picker: every Tylesser addon, and Codex when it is installed.
+function T.SetTheme(id)
+  if not T.ThemeByID(id) then
+    return
+  end
+  T.NoteTheme(id)
+  local codex = _G.TylesserCodex
+  if type(codex) == "table" and type(codex.SetTheme) == "function" then
+    pcall(codex.SetTheme, id)
+  end
+end
+
+local themeEvents = CreateFrame("Frame")
+themeEvents:RegisterEvent("ADDON_LOADED")
+themeEvents:RegisterEvent("PLAYER_LOGIN")
+themeEvents:SetScript("OnEvent", function(self, event, name)
+  if event == "ADDON_LOADED" then
+    if name == addonName then
+      SavedTheme(Registry())
+      ApplyChosen()
+    end
+    return
+  end
+  -- every addon has loaded by now: an addon that loaded before a newer copy of the choice catches up
+  SavedTheme(Registry())
+  ApplyChosen()
+  self:UnregisterAllEvents()
+end)
+
+-- The theme picker (the "Theme" button in the settings window's title bar): one row per theme, a note that it shows
+-- after a reload, and Reload now. ReloadUI is protected on Forever, so Reload now is a secure /reload macro button of
+-- ours laid over the visible one (as Codex's reload banner): on UIParent, placed and shown only out of combat.
+local function ReloadOverlay(registry, button)
+  if registry.reloadOverlay or (InCombatLockdown and InCombatLockdown()) then
+    return registry.reloadOverlay
+  end
+  local ok, overlay = pcall(CreateFrame, "Button", nil, UIParent, "SecureActionButtonTemplate")
+  if not ok or not overlay then
+    return nil
+  end
+  overlay:SetAttribute("type", "macro")
+  overlay:SetAttribute("macrotext", "/stopmacro [combat]\n/reload")
+  overlay:RegisterForClicks("AnyUp", "AnyDown")
+  overlay:SetFrameStrata("DIALOG")
+  overlay:Hide()
+  overlay:RegisterEvent("PLAYER_REGEN_DISABLED")
+  overlay:SetScript("OnEvent", function(self)
+    self:Hide()
+  end)
+  registry.reloadOverlay = overlay
+  return overlay
+end
+
+local function PlaceOverlay(registry, picker)
+  local overlay = ReloadOverlay(registry, picker.reload)
+  if not overlay or (InCombatLockdown and InCombatLockdown()) then
+    return
+  end
+  overlay:ClearAllPoints()
+  overlay:SetAllPoints(picker.reload)
+  overlay:SetFrameLevel(picker:GetFrameLevel() + 20)
+  overlay:SetShown(picker:IsShown())
+end
+
+local function ThemeRow(picker, index)
+  local row = CreateFrame("Button", nil, picker)
+  row:SetSize(350, 36)
+  row:SetPoint("TOPLEFT", 15, -40 - (index - 1) * 38)
+  local hover = row:CreateTexture(nil, "HIGHLIGHT")
+  hover:SetAllPoints()
+  hover:SetColorTexture(T.GOLD[1], T.GOLD[2], T.GOLD[3], 0.1)
+  row.mark = row:CreateTexture(nil, "ARTWORK")
+  row.mark:SetPoint("TOPLEFT", 0, -2)
+  row.mark:SetPoint("BOTTOMLEFT", 0, 2)
+  row.mark:SetWidth(3)
+  row.mark:SetColorTexture(T.GOLD[1], T.GOLD[2], T.GOLD[3], 1)
+  row.swatch = row:CreateTexture(nil, "ARTWORK")
+  row.swatch:SetSize(14, 14)
+  row.swatch:SetPoint("LEFT", 10, 0)
+  row.name = row:CreateFontString(nil, "OVERLAY", "GameFontHighlight")
+  row.name:SetPoint("TOPLEFT", 32, -3)
+  row.name:SetTextColor(T.PARCHMENT[1], T.PARCHMENT[2], T.PARCHMENT[3])
+  row.desc = row:CreateFontString(nil, "OVERLAY", "GameFontHighlightSmall")
+  row.desc:SetPoint("TOPLEFT", row.name, "BOTTOMLEFT", 0, -2)
+  row.desc:SetPoint("RIGHT", -4, 0)
+  row.desc:SetJustifyH("LEFT")
+  row.desc:SetWordWrap(false)
+  row.desc:SetTextColor(T.MUTED[1], T.MUTED[2], T.MUTED[3])
+  return row
+end
+
+local function ThemePicker()
+  local registry = Registry()
+  if registry.themePicker then
+    return registry.themePicker
+  end
+  local picker = CreateFrame("Frame", "TylesserThemePicker", UIParent)
+  picker:SetSize(380, 40 + #T.THEMES * 38 + 84)
+  picker:SetFrameStrata("DIALOG")
+  picker:SetToplevel(true)
+  picker:SetClampedToScreen(true)
+  picker:EnableMouse(true)
+  T.Stone(picker, 14)
+  local title = picker:CreateFontString(nil, "OVERLAY")
+  T.Font(title, 13, T.THEME.titleText)
+  title:SetPoint("TOPLEFT", 16, -14)
+  title:SetText(Caps(L["Theme"], T.THEME.titlebar.upper))
+  local close = T.CloseButton(picker)
+  close:SetPoint("TOPRIGHT", -10, -9)
+  close:SetScript("OnClick", function()
+    picker:Hide()
+  end)
+  picker.rows = {}
+  for index, theme in ipairs(T.THEMES) do
+    local row = ThemeRow(picker, index)
+    row.theme = theme
+    row.swatch:SetColorTexture(theme.swatch[1], theme.swatch[2], theme.swatch[3], 1)
+    row.name:SetText(theme.name)
+    row.desc:SetText(type(theme.desc) == "function" and theme.desc() or "")
+    row:SetScript("OnClick", function(self)
+      T.SetTheme(self.theme.id)
+      picker:Refresh()
+    end)
+    picker.rows[index] = row
+  end
+  picker.note = picker:CreateFontString(nil, "OVERLAY", "GameFontHighlightSmall")
+  picker.note:SetPoint("TOPLEFT", 16, -40 - #T.THEMES * 38 - 10)
+  picker.note:SetPoint("RIGHT", -16, 0)
+  picker.note:SetJustifyH("LEFT")
+  picker.note:SetTextColor(T.MUTED[1], T.MUTED[2], T.MUTED[3])
+  picker.reload = T.Button(picker, 120, 22, L["Reload now"])
+  picker.reload:SetPoint("BOTTOMRIGHT", -16, 14)
+  picker.reload:SetScript("OnClick", function()
+    -- only reached when the secure button isn't over it (a fight, or it couldn't be made)
+    picker.note:SetText(L["Not during a fight: reload after it."])
+  end)
+  function picker:Refresh()
+    local chosen = registry.theme and registry.theme.id or T.THEME.id
+    for _, row in ipairs(self.rows) do
+      row.mark:SetShown(row.theme.id == chosen)
+    end
+    self.note:SetText(L["One theme for every Tylesser addon (and Codex). It shows after a reload."])
+    self.reload:SetShown(chosen ~= (registry.themeShown or T.THEME.id))
+    PlaceOverlay(registry, self)
+  end
+  picker:SetScript("OnShow", function(self)
+    self:Refresh()
+  end)
+  picker:SetScript("OnHide", function()
+    local overlay = registry.reloadOverlay
+    if overlay and not (InCombatLockdown and InCombatLockdown()) then
+      overlay:Hide()
+    end
+  end)
+  picker:Hide()
+  if UISpecialFrames then
+    table.insert(UISpecialFrames, "TylesserThemePicker")
+  end
+  T.Gamepad(picker, "popup")
+  registry.themePicker = picker
+  return picker
+end
+
+-- Opens the theme picker under `anchor` (or in the middle of the screen); a second call closes it.
+function T.ShowThemePicker(anchor)
+  local picker = ThemePicker()
+  if picker:IsShown() then
+    picker:Hide()
+    return
+  end
+  picker:ClearAllPoints()
+  if anchor then
+    picker:SetPoint("TOPRIGHT", anchor, "BOTTOMRIGHT", 0, -4)
+  else
+    picker:SetPoint("CENTER")
+  end
+  picker:Show()
+  picker:Raise()
 end
 
 -- This file's own texts in the other languages (Locales files of each addon hold the rest).
@@ -1356,6 +1974,126 @@ function T.Gamepad(frame, kind)
   return frame
 end
 
+-- Edit Mode layouts ------------------------------------------------------------------------------
+-- (2026-12-08, the user's request: what is moved or sized in Edit Mode belongs to the Edit Mode layout, so another
+-- layout brings its own places back.) T.LayoutGet(store, key) reads store[key] for the layout in use; T.LayoutSet
+-- writes it. Values live in store.editLayouts[<layout>][key]; a layout that has none yet uses store[key] (the place
+-- from before 2026-12-08, shared by every layout); false there = the default (a right-click reset in that layout).
+-- A layout is named by its kind and name (presets by their number, a character's own layouts with the character),
+-- read from EditModeManagerFrame:GetActiveLayoutInfo (forever Blizzard_EditMode/Shared/EditModeManager.lua); never
+-- C_EditMode. Without Edit Mode (older clients, or before the game sent the layouts) it is plain store[key].
+-- T.OnLayoutChange(fn) runs fn when another layout comes into use (after EDIT_MODE_LAYOUTS_UPDATED, out of combat:
+-- a change in a fight waits for its end). A renamed layout starts again from the shared place.
+local layoutWatch, layoutKnown
+local layoutListeners = {}
+
+function T.EditLayout()
+  local manager = _G.EditModeManagerFrame
+  if type(manager) ~= "table" or type(manager.GetActiveLayoutInfo) ~= "function"
+    or type(rawget(manager, "layoutInfo")) ~= "table" then
+    return nil
+  end
+  local ok, info = pcall(manager.GetActiveLayoutInfo, manager)
+  if not ok or type(info) ~= "table" then
+    return nil
+  end
+  local kinds = _G.Enum and _G.Enum.EditModeLayoutType or {}
+  local kind, name = info.layoutType, info.layoutName
+  if kind == kinds.Preset then
+    local index = manager.layoutInfo.activeLayout
+    return type(index) == "number" and ("preset:" .. index) or nil
+  end
+  if type(name) ~= "string" or name == "" then
+    return nil
+  end
+  if kind == kinds.Character then
+    local who = (UnitName and UnitName("player") or "?") .. "-" .. (GetRealmName and GetRealmName() or "?")
+    return "character:" .. who .. ":" .. name
+  end
+  return (kind == kinds.Override and "override:" or "account:") .. name
+end
+
+function T.LayoutGet(store, key)
+  if type(store) ~= "table" then
+    return nil
+  end
+  local layout = T.EditLayout()
+  local saved = layout and type(store.editLayouts) == "table" and store.editLayouts[layout]
+  if type(saved) == "table" and saved[key] ~= nil then
+    if saved[key] == false then
+      return nil
+    end
+    return saved[key]
+  end
+  return store[key]
+end
+
+-- value nil = back to the default in this layout.
+function T.LayoutSet(store, key, value)
+  if type(store) ~= "table" then
+    return
+  end
+  local layout = T.EditLayout()
+  if not layout then
+    store[key] = value
+    return
+  end
+  if type(store.editLayouts) ~= "table" then
+    store.editLayouts = {}
+  end
+  local saved = store.editLayouts[layout]
+  if type(saved) ~= "table" then
+    saved = {}
+    store.editLayouts[layout] = saved
+  end
+  if value == nil then
+    saved[key] = false
+  else
+    saved[key] = value
+  end
+end
+
+local function LayoutTell()
+  local layout = T.EditLayout()
+  if layout == layoutKnown then
+    return
+  end
+  if InCombatLockdown and InCombatLockdown() then
+    layoutWatch:RegisterEvent("PLAYER_REGEN_ENABLED")
+    return
+  end
+  layoutKnown = layout
+  for _, fn in ipairs(layoutListeners) do
+    local ok, err = pcall(fn, layout)
+    if not ok and geterrorhandler then
+      geterrorhandler()(err)
+    end
+  end
+end
+
+function T.OnLayoutChange(fn)
+  layoutListeners[#layoutListeners + 1] = fn
+  if layoutWatch then
+    return
+  end
+  layoutKnown = T.EditLayout()
+  layoutWatch = CreateFrame("Frame")
+  for _, event in ipairs({ "EDIT_MODE_LAYOUTS_UPDATED", "PLAYER_ENTERING_WORLD", "PLAYER_SPECIALIZATION_CHANGED" }) do
+    pcall(layoutWatch.RegisterEvent, layoutWatch, event)
+  end
+  layoutWatch:SetScript("OnEvent", function(self, event)
+    if event == "PLAYER_REGEN_ENABLED" then
+      self:UnregisterEvent("PLAYER_REGEN_ENABLED")
+    end
+    -- a frame later: Blizzard's manager takes the new layouts in its own handler of the same event
+    if C_Timer and C_Timer.After then
+      C_Timer.After(0, LayoutTell)
+    else
+      LayoutTell()
+    end
+  end)
+end
+
 T.Translations("deDE", {
   ["Alt + drag: bigger or smaller"] = "Alt + Ziehen: größer oder kleiner",
   ["Alt + right-click: normal size"] = "Alt + Rechtsklick: normale Größe",
@@ -1367,6 +2105,19 @@ T.Translations("deDE", {
   ["All Tylesser addons, with their features and changelogs, are on tylesser.com."] = "Alle Tylesser-Addons mit ihren Funktionen und Änderungen findest du auf tylesser.com.",
   ["Feedback"] = "Feedback",
   ["More addons"] = "Mehr Addons",
+  ["Theme"] = "Design",
+  ["Theme: %s"] = "Design: %s",
+  ["Reload now"] = "Neu laden",
+  ["One theme for every Tylesser addon (and Codex). It shows after a reload."] = "Ein Design für alle Tylesser-Addons (und Codex). Es erscheint nach einem Neuladen.",
+  ["Not during a fight: reload after it."] = "Nicht im Kampf: danach neu laden.",
+  ["Dark stone, gold borders and studs."] = "Dunkler Stein, goldene Ränder und Nieten.",
+  ["Warm wood with brass rivets."] = "Warmes Holz mit Messingnieten.",
+  ["Close to the game's own colours."] = "Nah an den Farben des Spiels.",
+  ["Flat, quiet and minimal."] = "Flach, ruhig und schlicht.",
+  ["Calm blue-grey, a soft teal, rounded corners."] = "Ruhiges Blaugrau, sanftes Türkis, runde Ecken.",
+  ["Near-black with a warm gold accent."] = "Fast schwarz mit warmem Goldakzent.",
+  ["Cool black with a soft teal."] = "Kühles Schwarz mit sanftem Türkis.",
+  ["Calm warm brown, thin bronze lines, the game's font."] = "Ruhiges warmes Braun, dünne Bronzelinien, die Schrift des Spiels.",
 })
 T.Translations("frFR", {
   ["Alt + drag: bigger or smaller"] = "Alt + glisser : plus grand ou plus petit",
@@ -1379,6 +2130,19 @@ T.Translations("frFR", {
   ["All Tylesser addons, with their features and changelogs, are on tylesser.com."] = "Tous les addons Tylesser, avec leurs fonctions et leurs nouveautés, sont sur tylesser.com.",
   ["Feedback"] = "Retours",
   ["More addons"] = "Autres addons",
+  ["Theme"] = "Thème",
+  ["Theme: %s"] = "Thème : %s",
+  ["Reload now"] = "Recharger",
+  ["One theme for every Tylesser addon (and Codex). It shows after a reload."] = "Un thème pour tous les addons Tylesser (et Codex). Il s'affiche après un rechargement.",
+  ["Not during a fight: reload after it."] = "Pas en combat : rechargez après.",
+  ["Dark stone, gold borders and studs."] = "Pierre sombre, bordures dorées et clous.",
+  ["Warm wood with brass rivets."] = "Bois chaleureux et rivets de laiton.",
+  ["Close to the game's own colours."] = "Proche des couleurs du jeu.",
+  ["Flat, quiet and minimal."] = "Plat, sobre et minimal.",
+  ["Calm blue-grey, a soft teal, rounded corners."] = "Gris-bleu calme, sarcelle doux, coins arrondis.",
+  ["Near-black with a warm gold accent."] = "Presque noir avec un accent or chaleureux.",
+  ["Cool black with a soft teal."] = "Noir froid avec un sarcelle doux.",
+  ["Calm warm brown, thin bronze lines, the game's font."] = "Brun chaud et calme, fines lignes de bronze, la police du jeu.",
 })
 T.Translations("esES", {
   ["Alt + drag: bigger or smaller"] = "Alt + arrastrar: más grande o más pequeño",
@@ -1391,6 +2155,19 @@ T.Translations("esES", {
   ["All Tylesser addons, with their features and changelogs, are on tylesser.com."] = "Todos los addons de Tylesser, con sus funciones y novedades, están en tylesser.com.",
   ["Feedback"] = "Comentarios",
   ["More addons"] = "Más addons",
+  ["Theme"] = "Tema",
+  ["Theme: %s"] = "Tema: %s",
+  ["Reload now"] = "Recargar",
+  ["One theme for every Tylesser addon (and Codex). It shows after a reload."] = "Un tema para todos los addons de Tylesser (y Codex). Se ve tras recargar.",
+  ["Not during a fight: reload after it."] = "No en combate: recarga después.",
+  ["Dark stone, gold borders and studs."] = "Piedra oscura, bordes dorados y tachuelas.",
+  ["Warm wood with brass rivets."] = "Madera cálida con remaches de latón.",
+  ["Close to the game's own colours."] = "Cerca de los colores del juego.",
+  ["Flat, quiet and minimal."] = "Plano, tranquilo y mínimo.",
+  ["Calm blue-grey, a soft teal, rounded corners."] = "Gris azulado tranquilo, verde azulado suave, esquinas redondeadas.",
+  ["Near-black with a warm gold accent."] = "Casi negro con un acento dorado cálido.",
+  ["Cool black with a soft teal."] = "Negro frío con un verde azulado suave.",
+  ["Calm warm brown, thin bronze lines, the game's font."] = "Marrón cálido y tranquilo, líneas finas de bronce, la fuente del juego.",
 })
 T.Translations("ruRU", {
   ["Alt + drag: bigger or smaller"] = "Alt + перетаскивание: больше или меньше",
@@ -1403,6 +2180,19 @@ T.Translations("ruRU", {
   ["All Tylesser addons, with their features and changelogs, are on tylesser.com."] = "Все аддоны Tylesser с описанием и списком изменений — на tylesser.com.",
   ["Feedback"] = "Отзыв",
   ["More addons"] = "Другие аддоны",
+  ["Theme"] = "Тема",
+  ["Theme: %s"] = "Тема: %s",
+  ["Reload now"] = "Перезагрузить",
+  ["One theme for every Tylesser addon (and Codex). It shows after a reload."] = "Одна тема для всех аддонов Tylesser (и Codex). Видна после перезагрузки.",
+  ["Not during a fight: reload after it."] = "Не в бою: перезагрузите после него.",
+  ["Dark stone, gold borders and studs."] = "Тёмный камень, золотые рамки и заклёпки.",
+  ["Warm wood with brass rivets."] = "Тёплое дерево с латунными заклёпками.",
+  ["Close to the game's own colours."] = "Близко к цветам самой игры.",
+  ["Flat, quiet and minimal."] = "Плоский, спокойный, минимальный.",
+  ["Calm blue-grey, a soft teal, rounded corners."] = "Спокойный сине-серый, мягкий бирюзовый, скруглённые углы.",
+  ["Near-black with a warm gold accent."] = "Почти чёрный с тёплым золотым акцентом.",
+  ["Cool black with a soft teal."] = "Холодный чёрный с мягким бирюзовым.",
+  ["Calm warm brown, thin bronze lines, the game's font."] = "Спокойный тёплый коричневый, тонкие бронзовые линии, шрифт игры.",
 })
 T.Translations("ptBR", {
   ["Alt + drag: bigger or smaller"] = "Alt + arrastar: maior ou menor",
@@ -1415,4 +2205,17 @@ T.Translations("ptBR", {
   ["All Tylesser addons, with their features and changelogs, are on tylesser.com."] = "Todos os addons da Tylesser, com funções e novidades, estão em tylesser.com.",
   ["Feedback"] = "Feedback",
   ["More addons"] = "Mais addons",
+  ["Theme"] = "Tema",
+  ["Theme: %s"] = "Tema: %s",
+  ["Reload now"] = "Recarregar",
+  ["One theme for every Tylesser addon (and Codex). It shows after a reload."] = "Um tema para todos os addons Tylesser (e o Codex). Aparece depois de recarregar.",
+  ["Not during a fight: reload after it."] = "Não em combate: recarregue depois.",
+  ["Dark stone, gold borders and studs."] = "Pedra escura, bordas douradas e rebites.",
+  ["Warm wood with brass rivets."] = "Madeira quente com rebites de latão.",
+  ["Close to the game's own colours."] = "Perto das cores do próprio jogo.",
+  ["Flat, quiet and minimal."] = "Plano, discreto e mínimo.",
+  ["Calm blue-grey, a soft teal, rounded corners."] = "Cinza-azulado calmo, verde-azulado suave, cantos arredondados.",
+  ["Near-black with a warm gold accent."] = "Quase preto com um destaque dourado quente.",
+  ["Cool black with a soft teal."] = "Preto frio com um verde-azulado suave.",
+  ["Calm warm brown, thin bronze lines, the game's font."] = "Marrom quente e calmo, linhas finas de bronze, a fonte do jogo.",
 })
