@@ -993,14 +993,14 @@ local function SelectPage(window, page)
   end
 end
 
--- The list on the left (again on each show: an addon may have registered since). 2026-12-05 (the user's screenshot:
--- "buttons are too big", and a button to fold Buff Tracker's sub-pages): each addon is a square tile with its icon
--- (its name in the tooltip; an addon without an icon shows its name's first letters), three to a row in a 140 px
--- list (the user, the same day: the list was too wide); an addon with sub-pages has a small +/- in its tile's
--- corner that shows them as named rows right under its tile's row. Folded by
--- default, kept for the session (`registry.unfolded`); opening a sub-page unfolds its addon. `window.buttons` lists
--- the shown tiles and rows in order.
-local TILE, TILE_GAP, TILE_COLS, SUB_H = 34, 5, 3, 22
+-- The list on the left (again on each show: an addon may have registered since). One column (2026-12-10, the user's
+-- screenshot: "lets make list on left vertical with one column"; before that square icon tiles three to a row,
+-- 2026-12-05): each addon is a row of the 140 px list with its icon and its name without "Tylesser - " (the full
+-- name in the tooltip; an addon without an icon shows its name's first letters in the icon's place); an addon with
+-- sub-pages has a small +/- at its row's right end that shows them as named rows right under it. Folded by default,
+-- kept for the session (`registry.unfolded`); opening a sub-page unfolds its addon. `window.buttons` lists the shown
+-- rows in order.
+local ROW_H, ICON, ROW_GAP, SUB_H = 30, 22, 4, 22
 
 local function TileTooltip(self)
   if GameTooltip and self.page then
@@ -1029,7 +1029,7 @@ local function PageButton(window, page)
   if button then
     return button
   end
-  button = T.Button(window, TILE, TILE, "")
+  button = T.Button(window, ROW_H, ROW_H, "")
   button.mark = button:CreateTexture(nil, "OVERLAY")
   button.mark:SetColorTexture(T.GOLD[1], T.GOLD[2], T.GOLD[3], 1)
   button.icon = button:CreateTexture(nil, "ARTWORK")
@@ -1076,9 +1076,9 @@ local function FoldButton(window, tile)
   return fold
 end
 
-local function ShortLabel(name)
-  local letters = tostring(name or "?"):gsub("[^%w ]", ""):gsub("(%w)%w*%s*", "%1")
-  return letters:sub(1, 2):upper()
+-- "Tylesser - Trade Crier" -> "Trade Crier"
+local function ShortName(name)
+  return (tostring(name or "?"):gsub("^Tylesser %- ", ""))
 end
 
 FillList = function(window)
@@ -1099,53 +1099,51 @@ FillList = function(window)
   end
   window.buttons = {}
   local x0, y = 12, -48
-  local col = 0
-  local function NextRow()
-    if col > 0 then
-      y = y - TILE - TILE_GAP
-      col = 0
-    end
-  end
   for _, top in ipairs(tops) do
     local tile = PageButton(window, top)
-    tile.iconOnly = true
+    tile.iconOnly = true -- (the tooltip names it in full and lists its sub-pages)
     tile.subs = subsOf[top]
-    tile:SetSize(TILE, TILE)
+    tile:SetSize(LIST_W - 20, ROW_H)
     tile:ClearAllPoints()
-    tile:SetPoint("TOPLEFT", window, "TOPLEFT", x0 + col * (TILE + TILE_GAP), y)
-    tile:SetText(top.icon and "" or ShortLabel(top.name))
+    tile:SetPoint("TOPLEFT", window, "TOPLEFT", x0, y)
+    tile:SetText(ShortName(top.name))
     tile.icon:ClearAllPoints()
-    tile.icon:SetPoint("TOPLEFT", 4, -4)
-    tile.icon:SetPoint("BOTTOMRIGHT", -4, 4)
+    tile.icon:SetPoint("LEFT", 4, 0)
+    tile.icon:SetSize(ICON, ICON)
     tile.icon:SetShown(top.icon ~= nil)
     if top.icon then
       tile.icon:SetTexture(top.icon)
     end
     tile.label:ClearAllPoints()
-    tile.label:SetPoint("CENTER", 0, 0)
+    tile.label:SetPoint("LEFT", 4 + ICON + 6, 0)
+    tile.label:SetPoint("RIGHT", tile.subs and -18 or -4, 0)
+    tile.label:SetJustifyH("LEFT")
+    tile.label:SetWordWrap(true) -- (a long name takes two lines: "Commerce Authority")
+    tile.label:SetMaxLines(2)
     tile.mark:ClearAllPoints()
-    tile.mark:SetPoint("BOTTOMLEFT", 3, 2)
-    tile.mark:SetPoint("BOTTOMRIGHT", -3, 2)
-    tile.mark:SetHeight(3)
+    tile.mark:SetPoint("TOPLEFT", 2, -3)
+    tile.mark:SetPoint("BOTTOMLEFT", 2, 3)
+    tile.mark:SetWidth(3)
     tile:Show()
     window.buttons[#window.buttons + 1] = tile
     local unfolded = tile.subs and registry.unfolded[top]
     if tile.subs then
       local fold = FoldButton(window, tile)
+      fold:ClearAllPoints()
+      fold:SetPoint("RIGHT", tile, "RIGHT", -3, 0)
       fold:SetNormalTexture(unfolded and "Interface/Buttons/UI-MinusButton-Up" or "Interface/Buttons/UI-PlusButton-Up")
       fold:SetPushedTexture(unfolded and "Interface/Buttons/UI-MinusButton-Down" or "Interface/Buttons/UI-PlusButton-Down")
       fold:Show()
     elseif tile.fold then
       tile.fold:Hide()
     end
-    col = col + 1
+    y = y - ROW_H - ROW_GAP
     if unfolded then
-      -- its sub-pages, named, right under this row
-      NextRow()
+      -- its sub-pages, named, right under its row
       for _, sub in ipairs(tile.subs) do
         local row = PageButton(window, sub)
         row.iconOnly = false
-        row:SetSize(LIST_W - 24, SUB_H)
+        row:SetSize(LIST_W - 28, SUB_H)
         row:ClearAllPoints()
         row:SetPoint("TOPLEFT", window, "TOPLEFT", x0 + 8, y)
         row:SetText(sub.name)
@@ -1153,6 +1151,7 @@ FillList = function(window)
         row.label:ClearAllPoints()
         row.label:SetPoint("LEFT", 12, 0)
         row.label:SetPoint("RIGHT", -6, 0)
+        row.label:SetWordWrap(false)
         row.mark:ClearAllPoints()
         row.mark:SetPoint("TOPLEFT", 2, -3)
         row.mark:SetPoint("BOTTOMLEFT", 2, 3)
@@ -1162,8 +1161,6 @@ FillList = function(window)
         y = y - SUB_H - 4
       end
       y = y - 2
-    elseif col >= TILE_COLS then
-      NextRow()
     end
   end
   local launchers = Registry().launchers

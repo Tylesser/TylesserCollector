@@ -56,6 +56,9 @@ local L = ns.L
 --   mail          letters from NPCs and the game (never from players): sender, subject, text, money, items
 --   (2026-11-30, for Codex's dungeon journal portraits)
 --   npcs          + display: the creature's model (display ID), read once from a hidden model frame
+--   (2026-12-10, the raids opened)
+--   loot          + boss loot from the game's boss banner ("encounter:<encounterID>": kills seen, items; never who
+--                 got them)
 --
 -- Forever hides some values from addons (secret values: unit identity in restricted situations, much in combat).
 -- Every value is tested with issecretvalue / canaccessvalue before it is used; a hidden one is skipped, never
@@ -1337,9 +1340,26 @@ function ns.WhereAmI()
   inside = isIn
 end
 
+-- Boss loot (2026-12-10, the raids opened): ENCOUNTER_LOOT_RECEIVED names each item a player got from a boss (the
+-- game's boss banner lists them: Blizzard_FrameXML/BossBannerToast.lua, forever branch). Kept like a corpse's loot
+-- under loot["encounter:<encounterID>"]: `opened` = the kills seen, items[itemID] = { kills it dropped in, copies }.
+-- Only the encounter, the item and the quantity are read: the event's 5th and 6th values are the player's name and
+-- class (never kept). One kill's copies of an item (two players got it) count as one drop for the chance.
+local bossLoot = {} -- [encounterID] = { t = kill time, items = { [itemID] = true } }: this session's last kill
+ns.bossLoot = bossLoot
+local BOSS_LOOT_WINDOW = 600 -- seconds after a kill its loot still belongs to it
+
+local function BossKill(encounterID)
+  local record = Table(Table(DB, "loot"), "encounter:" .. encounterID)
+  record.opened = (record.opened or 0) + 1
+  local kill = { t = Clock(), items = {} }
+  bossLoot[encounterID] = kill
+  return kill
+end
+
 function ns.EncounterEnd(encounterID, name, difficulty, size, success)
   encounterID = Num(encounterID)
-  if not encounterID then
+  if paused or not DB or not encounterID then
     return
   end
   local encounter = Table(Table(DB, "encounters"), encounterID)
@@ -1349,9 +1369,31 @@ function ns.EncounterEnd(encounterID, name, difficulty, size, success)
   if Num(success) == 1 then
     encounter.kills = (encounter.kills or 0) + 1
     recent.boss = { id = encounterID, t = Clock() }
+    BossKill(encounterID)
   else
     encounter.wipes = (encounter.wipes or 0) + 1
   end
+end
+
+function ns.EncounterLoot(encounterID, itemID, _, quantity)
+  encounterID, itemID = Num(encounterID), Num(itemID)
+  if paused or not DB or not encounterID or not itemID then
+    return
+  end
+  local kill = bossLoot[encounterID]
+  if not Fresh(kill, BOSS_LOOT_WINDOW) then
+    kill = BossKill(encounterID) -- a kill this session didn't see end (a /reload in between): counted now
+  end
+  local encounter = Table(Table(DB, "encounters"), encounterID)
+  encounter.instance = encounter.instance or ns.instance
+  local items = Table(Table(Table(DB, "loot"), "encounter:" .. encounterID), "items")
+  local item = items[itemID] or { 0, 0 }
+  if not kill.items[itemID] then
+    kill.items[itemID] = true
+    item[1] = item[1] + 1
+  end
+  item[2] = item[2] + (Num(quantity) or 1)
+  items[itemID] = item
 end
 
 -- Every 5 s out of a fight: the sub-zone you are in (names and where they apply), and the last spot outside.
@@ -1821,6 +1863,7 @@ local HANDLERS = {
     ns.MapPOIs()
   end,
   ENCOUNTER_END = function(...) ns.EncounterEnd(...) end,
+  ENCOUNTER_LOOT_RECEIVED = function(encounterID, itemID, _, quantity) ns.EncounterLoot(encounterID, itemID, nil, quantity) end,
   PLAYER_ALIVE = function() ns.Alive() end,
   PLAYER_CONTROL_GAINED = function() ns.Landed() end,
   MAIL_SHOW = function() ns.NoteUnit("npc", true, "mail") end,

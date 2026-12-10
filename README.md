@@ -15,7 +15,7 @@ it **never records players**: no names, realms or anything about other players, 
 - **Quests**: who gives and ends them, texts, objectives, rewards, required items, the creatures and items that
   count for them, quest chains, tags and zones.
 - **Drops**: what creatures, chests, herbs, ore, fishing spots and containers give, and how often; skinning, pick
-  pocketing and disenchanting too.
+  pocketing and disenchanting too; what raid and dungeon bosses drop per kill (never who got it).
 - **Gathering**: herbs and ore with the skill they need.
 - **Rares and treasures** from the minimap's markers, with their exact spot.
 - **Vendors** (prices, limited stock, what an item requires) and **trainers** (spells, levels, costs).

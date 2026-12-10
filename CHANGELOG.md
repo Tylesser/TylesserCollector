@@ -1,5 +1,10 @@
 # Changelog
 
+## 1.6.0
+
+- Boss loot: records what raid and dungeon bosses drop (the items the game's boss banner shows after a kill) and how many kills it has seen, so Tylesser - Data can give each boss's drop chances. Never who got an item.
+- The Tylesser settings window lists the addons in one column, each with its icon and name.
+
 ## 1.5.0
 
 - Themes: pick one of eight looks (Runestone, Hearthwood, Classic, Slate, Dusk, Obsidian, Onyx, Bronze) with **Theme** at the top of the Tylesser settings window. One theme for every Tylesser addon, the same as Codex's when Codex is installed; it shows after a reload.

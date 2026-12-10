@@ -49,6 +49,12 @@ local function NpcName(id)
   return (npc and npc.name or L["NPC"]) .. " (" .. tostring(id) .. ")"
 end
 
+-- A boss (encounter) by its recorded name.
+local function EncounterName(id)
+  local encounter = DB().encounters and DB().encounters[id]
+  return (encounter and encounter.name or L["Boss"]) .. " (" .. tostring(id) .. ")"
+end
+
 local function ObjectName(id)
   local object = DB().objects and DB().objects[id]
   return (object and object.name or L["Object"]) .. " (" .. tostring(id) .. ")"
@@ -126,13 +132,15 @@ local function SourceName(key)
   local kind, id = tostring(key):match("^(%a+):(%d+)$")
   id = tonumber(id)
   local labels = { npc = L["creature"], skin = L["skinning"], pick = L["pick pocket"], mine = L["mining"], herb = L["herbs"],
-    object = L["object"], item = L["container"], fishing = L["fishing on map"] }
+    object = L["object"], item = L["container"], fishing = L["fishing on map"], encounter = L["boss loot"] }
   if kind == "object" then
     return ObjectName(id), labels[kind]
   elseif kind == "item" then
     return ItemName(id), labels[kind]
   elseif kind == "fishing" then
     return L["Fishing, map %s"]:format(tostring(id)), labels[kind]
+  elseif kind == "encounter" then
+    return EncounterName(id), labels[kind]
   elseif id then
     return NpcName(id), labels[kind] or kind
   end
@@ -461,7 +469,7 @@ local function Relations(lines, kind, id)
   local questItems = {}
   for key, record in pairs(DB().loot or {}) do
     local k, sid = tostring(key):match("^(%a+):(%d+)$")
-    if tonumber(sid) == id and ((kind == "npc" and k ~= "object" and k ~= "item" and k ~= "fishing") or k == kind) then
+    if tonumber(sid) == id and ((kind == "npc" and k ~= "object" and k ~= "item" and k ~= "fishing" and k ~= "encounter") or k == kind) then
       for itemID in pairs(record.items or {}) do
         local quest = DB().questItems and DB().questItems[itemID]
         if quest then
