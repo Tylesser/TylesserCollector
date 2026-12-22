@@ -1,5 +1,9 @@
 # Changelog
 
+## 1.6.1
+
+- Shared window code updated (no visible change in Collector).
+
 ## 1.6.0
 
 - Boss loot: records what raid and dungeon bosses drop (the items the game's boss banner shows after a kill) and how many kills it has seen, so Tylesser - Data can give each boss's drop chances. Never who got an item.

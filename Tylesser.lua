@@ -2010,11 +2010,59 @@ function T.EditLayout()
   return (kind == kinds.Override and "override:" or "account:") .. name
 end
 
+-- A character's own layout is named "character:<Name>-<Realm>:<layout>", and since the hotfix of 2026-11-20 Forever
+-- can give "" for the realm (2026-12-22). The name to use in this store: without a realm, the character's saved
+-- layout that has one (when there is exactly one); what was saved without a realm moves to it, except where both
+-- have a value (then the one with the realm counts and the other stays saved).
+local function StoredLayout(store, layout)
+  local layouts = store.editLayouts
+  if not layout or type(layouts) ~= "table" then
+    return layout
+  end
+  local who, realm, name = layout:match("^character:([^%-]+)%-(.-):(.*)$")
+  if not who then
+    return layout
+  end
+  local blank = "character:" .. who .. "-:" .. name
+  if realm == "" then
+    local found, count = nil, 0
+    for key in pairs(layouts) do
+      local otherWho, otherRealm, otherName = tostring(key):match("^character:([^%-]+)%-(.-):(.*)$")
+      if otherWho == who and otherName == name and otherRealm ~= "" then
+        found, count = key, count + 1
+      end
+    end
+    if count ~= 1 then
+      return layout
+    end
+    layout = found
+  end
+  local from = layouts[blank]
+  if type(from) == "table" then
+    local into = type(layouts[layout]) == "table" and layouts[layout] or {}
+    layouts[layout] = into
+    local moved = {}
+    for key, value in pairs(from) do
+      if into[key] == nil then
+        into[key] = value
+        moved[#moved + 1] = key
+      end
+    end
+    for _, key in ipairs(moved) do
+      from[key] = nil
+    end
+    if next(from) == nil then
+      layouts[blank] = nil
+    end
+  end
+  return layout
+end
+
 function T.LayoutGet(store, key)
   if type(store) ~= "table" then
     return nil
   end
-  local layout = T.EditLayout()
+  local layout = StoredLayout(store, T.EditLayout())
   local saved = layout and type(store.editLayouts) == "table" and store.editLayouts[layout]
   if type(saved) == "table" and saved[key] ~= nil then
     if saved[key] == false then
@@ -2038,6 +2086,7 @@ function T.LayoutSet(store, key, value)
   if type(store.editLayouts) ~= "table" then
     store.editLayouts = {}
   end
+  layout = StoredLayout(store, layout)
   local saved = store.editLayouts[layout]
   if type(saved) ~= "table" then
     saved = {}
